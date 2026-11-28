@@ -1,0 +1,547 @@
+\section{UGC-Based Hardness from Dictator vs.\ Spread-Out Function Tests I}\label{ch:L17}
+\chaptersource{Lecture of October 8, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+In \cref{ch:L16} the hypercube graph appeared as the gadget for Max-Cut: its
+dictator cuts are its best cuts. This lecture turns that view around. A
+dictator test reads a few values of a Boolean function and should accept every
+dictator with high probability, and every function that is far from a
+dictator, in the sense that all its coordinates have small low-degree
+influence, with smaller probability. We study the two-query test behind
+Max-Cut, which accepts dictators with probability $\frac12 - \frac12 \rho$. By
+the central limit theorem the majority function passes it with probability
+tending to $\arccos(\rho)/\pi$, and the invariance principle extends this
+bound to every function with small low-degree influences when $\rho \le 0$.
+We then state the theorem that turns a dictator test into hardness of
+approximation, assuming the Unique Games Conjecture, and build the Max-Cut
+instance used in its proof by composing the test with a unique game. The
+analysis of this reduction is the subject of \cref{ch:L18}.
+
+\subsection{Dictator tests}
+
+Throughout this lecture, $n \ge 1$, the point $x$ is uniformly distributed on
+$\{-1, 1\}^n$ unless stated otherwise, and we use the Fourier expansion
+$f = \sum_{S \subseteq [n]} \hat f(S) \chi_S$ of a function
+$f \colon \{-1, 1\}^n \to \R$ from \cref{ch:L16}. For $i \in [n]$, the
+\emph{dictator} $D_i \colon \{-1, 1\}^n \to \{-1, 1\}$ is the function
+$D_i(x) = x_i$. In \cref{ch:L16} we asked that a large cut of the hypercube
+graph be close to a dictator cut. A dictator test is the same idea seen from
+the other side: a procedure that inspects a function at a few points and
+accepts dictators more often than functions that are far from dictators.
+
+\begin{definition}\label{L17:def:test}
+Let $q \ge 1$. A \emph{$q$-query dictator test} on $\{-1, 1\}^n$ is a finite
+probability distribution $T$, with rational probabilities, on pairs
+$(P, (x^1, \dots, x^q))$, where $P \colon \{-1, 1\}^q \to \{0, 1\}$ is a
+\emph{predicate} and $x^1, \dots, x^q \in \{-1, 1\}^n$. The test is given
+access to the truth table of a function $f \colon \{-1, 1\}^n \to \{-1, 1\}$.
+It draws $(P, (x^1, \dots, x^q))$ from $T$, queries $f$ at the $q$ points, and
+\emph{accepts}, or \emph{$f$ passes}, if
+$P\bigl(f(x^1), \dots, f(x^q)\bigr) = 1$. We write
+\[
+  \operatorname{acc}_T(f) \coloneqq
+  \Pr_{(P, (x^1, \dots, x^q)) \sim T}
+  \bigl[ P\bigl(f(x^1), \dots, f(x^q)\bigr) = 1 \bigr]
+\]
+for the probability that $f$ passes.
+\end{definition}
+
+We hope for a test with two properties, for some numbers $s < c$.
+\begin{enumerate}
+  \item \emph{Completeness}: every dictator passes with probability at least
+    $c$.
+  \item \emph{Soundness}: every function that is far from a dictator passes
+    with probability at most about $s$.
+\end{enumerate}
+We call a function \emph{far from a dictator} if all its coordinates have small
+influence. It is convenient to measure influence by its low-degree part,
+recalled from \cref{ch:L16}.
+
+\begin{definition}\label{L17:def:lowdeg}
+Let $f \colon \{-1, 1\}^n \to \R$, $i \in [n]$ and $C > 0$. The
+\emph{$C$-degree influence} of the $i$-th coordinate on $f$ is
+\[
+  \operatorname{Inf}_i^C(f) \coloneqq \sum_{S \ni i, \; \abs{S} \le C} \hat f(S)^2 .
+\]
+\end{definition}
+
+The plain influence $\operatorname{Inf}_i(f) = \sum_{S \ni i} \hat f(S)^2$
+allows the somewhat unintuitive phenomenon that many coordinates have large
+influence: every coordinate of the parity function $\chi_{[n]}$ has influence
+$1$. Its $C$-degree influences, by contrast, all vanish once $n > C$. Low-degree
+influences rule this phenomenon out.
+
+\begin{lemma}\label{L17:lem:few}
+Let $f \colon \{-1, 1\}^n \to [-1, 1]$, $C > 0$ and $\varepsilon > 0$. Then
+\[
+  \bigl| \{ i \in [n] : \operatorname{Inf}_i^C(f) \ge \varepsilon \} \bigr|
+  \le \frac{C}{\varepsilon} .
+\]
+\end{lemma}
+
+\begin{proof}
+Each set $S$ with $\abs{S} \le C$ occurs in exactly $\abs{S}$ of the sums
+$\operatorname{Inf}_1^C(f), \dots, \operatorname{Inf}_n^C(f)$. Hence
+\[
+  \sum_{i=1}^n \operatorname{Inf}_i^C(f)
+  = \sum_{\abs{S} \le C} \abs{S} \, \hat f(S)^2
+  \le C \sum_{S} \hat f(S)^2 = C \, \E_x\bigl[ f(x)^2 \bigr] \le C ,
+\]
+by Parseval's identity and $\abs{f(x)} \le 1$. All the terms on the left are
+nonnegative, so by Markov's inequality (in its counting form) at most
+$C / \varepsilon$ of them are at least $\varepsilon$.
+\end{proof}
+
+We allow values in $[-1, 1]$ rather than $\{-1, 1\}$ in
+\cref{L17:lem:few} on purpose: in \cref{ch:L18} the lemma is applied to
+averages of Boolean-valued functions.
+
+\subsection{A two-query test}
+
+To see how dictator tests relate to hardness reductions, consider the
+following two-query test. For $x, \mu \in \{-1, 1\}^n$ we write
+$x \cdot \mu \coloneqq (x_1 \mu_1, \dots, x_n \mu_n)$ for the coordinatewise
+product.
+
+\begin{algorithm}[Two-query test with parameter $\rho \in {[-1, 1]}$]\label{L17:alg:test}
+Given a function $f \colon \{-1, 1\}^n \to \{-1, 1\}$:
+\begin{enumerate}
+  \item choose $x \in \{-1, 1\}^n$ uniformly at random;
+  \item choose $\mu \in \{-1, 1\}^n$ with independent coordinates, each equal
+    to $-1$ with probability $\frac12 - \frac12 \rho$ and to $+1$ with
+    probability $\frac12 + \frac12 \rho$;
+  \item accept if $f(x) \ne f(x \cdot \mu)$.
+\end{enumerate}
+\end{algorithm}
+
+This is a $2$-query dictator test in the sense of \cref{L17:def:test}, with
+the single predicate $P_{\ne}(a, b) = 1$ if $a \ne b$ and $0$ otherwise
+(for rational $\rho$ its probabilities are rational). Write
+$y = x \cdot \mu$. Then $y$ is uniformly distributed, and the pairs
+$(x_i, y_i)$ are independent with $\E[x_i y_i] = \E[\mu_i] = \rho$; we call
+$(x, y)$ a \emph{$\rho$-correlated pair}. This is exactly the edge
+distribution of the hypercube graph, the rounding gap instance for Max-Cut of
+\cref{ch:L05,ch:L16}, with $\rho$ in place of $\rho_*$, and the check asks whether the edge $\{x, y\}$ is cut by
+the cut that $f$ describes. So $f$ passes with probability equal to the value
+of its cut in the hypercube graph.
+
+\begin{lemma}[Dictators on the two-query test]\label{L17:lem:dict}
+Let $\rho \in [-1, 1]$ and $i \in [n]$. The dictator $D_i$ passes the test of
+\cref{L17:alg:test} with probability exactly $\frac12 - \frac12 \rho$.
+\end{lemma}
+
+\begin{proof}
+With $y = x \cdot \mu$,
+\[
+  \Pr_{(x, y)} \bigl[ D_i(x) \ne D_i(y) \bigr]
+  = \Pr_{(x, y)} [x_i \ne y_i]
+  = \Pr[\mu_i = -1] = \frac12 - \frac12 \rho . \qedhere
+\]
+\end{proof}
+
+Analyzing the test therefore amounts to proving that a function that is far
+from a dictator passes with a much smaller probability. We look at some
+examples.
+
+\begin{example}\label{L17:ex:maj3}
+The majority of three bits,
+$\operatorname{Maj}_3(x) = \sign(x_1 + x_2 + x_3)$, passes the test with
+probability
+\[
+  \frac12 - \frac38 \rho - \frac18 \rho^3 .
+\]
+\added{To see this, note that for $a, b \in \{-1, 1\}$ we have
+$\one[a \ne b] = \frac12 - \frac12 ab$, so every
+$f \colon \{-1, 1\}^n \to \{-1, 1\}$ passes with probability
+$\frac12 - \frac12 \E[f(x) f(y)]$. For $S, S' \subseteq [n]$,
+\[
+  \E\bigl[ \chi_S(x) \chi_{S'}(y) \bigr]
+  = \E\Bigl[ \prod_{i \in S \triangle S'} x_i \Bigr]
+    \E\Bigl[ \prod_{i \in S'} \mu_i \Bigr]
+  = \begin{cases} \rho^{\abs{S}} & \text{if } S = S' , \\
+    0 & \text{otherwise,} \end{cases}
+\]
+since $y_i = x_i \mu_i$ and $x_i^2 = 1$. Expanding $f$ in the Fourier basis
+therefore gives}
+\begin{equation}\label{L17:eq:stab}
+  \added{\Pr\bigl[ f(x) \ne f(y) \bigr]
+  = \frac12 - \frac12 \sum_{S \subseteq [n]} \rho^{\abs{S}} \hat f(S)^2 .}
+\end{equation}
+\added{The Fourier expansion of the majority of three bits is
+$\operatorname{Maj}_3(x) = \frac12 (x_1 + x_2 + x_3) - \frac12 x_1 x_2 x_3$,
+as one verifies on the four values of $x_1 + x_2 + x_3$. By
+\eqref{L17:eq:stab} it passes with probability
+$\frac12 - \frac12 \bigl( 3 \cdot \frac14 \rho + \frac14 \rho^3 \bigr)$,
+the value stated.}
+\end{example}
+
+For $\rho < 0$ this is smaller than the probability $\frac12 - \frac12 \rho$
+with which dictators pass\added{, but only by
+$\frac18 \rho (\rho^2 - 1)$, a margin that vanishes as $\rho \to -1$ or
+$\rho \to 0$}. The variables of $\operatorname{Maj}_3$ still have large
+influence. The basic example of a function in which every variable has low
+influence is the majority function on many bits.
+
+\begin{lemma}\label{L17:lem:majn}
+Let $\rho \in [-1, 1]$ and $\varepsilon > 0$. There is $n_0$ such that for
+every \added{odd} $n \ge n_0$, the majority function
+$\operatorname{Maj}_n(x) = \sign\bigl( \sum_{i=1}^n x_i \bigr)$ passes the
+test of \cref{L17:alg:test} with probability at most
+$\arccos(\rho)/\pi + \varepsilon$.
+\end{lemma}
+
+For odd $n$ the sum $\sum_i x_i$ is odd, hence nonzero, so
+$\operatorname{Maj}_n$ takes values in $\{-1, 1\}$. The idea of the proof is
+the following. The test picks $x$ uniformly and $\mu$ with the biased
+distribution above, and checks whether $\ip{x}{\one} = \sum_i x_i$ and
+$\ip{x \cdot \mu}{\one} = \sum_i x_i \mu_i$ have different signs. Let
+\[
+  a = \frac{1}{\sqrt n} \one , \qquad b = \frac{1}{\sqrt n} \mu ,
+\]
+which are unit vectors, so that $\sum_i x_i = \sqrt n \, \ip{a}{x}$ and
+$\sum_i x_i \mu_i = \sqrt n \, \ip{b}{x}$. Suppose that we pick $\mu$ first
+and fix it at a typical value. In particular this fixes
+\[
+  \ip{a}{b} = \frac1n \sum_{i=1}^n \mu_i ,
+\]
+which is close to $\rho$ by the law of large numbers. Conditioned on $\mu$,
+the test chooses $x$ uniformly and checks whether $\ip{a}{x}$ and
+$\ip{b}{x}$ have different signs; now $a$ and $b$ are fixed and only $x$ is
+random. The key idea is the central limit theorem: each of
+$\ip{a}{x} = \frac{1}{\sqrt n} \sum_i x_i$ and
+$\ip{b}{x} = \frac{1}{\sqrt n} \sum_i \mu_i x_i$ is approximately a Gaussian
+with the same mean $0$ and variance $1$. A better way to state this is that
+$\ip{a}{x}$ is approximately distributed as $\ip{a}{g}$, where $g$ is a
+standard Gaussian vector, and likewise for $b$. The two-dimensional central
+limit theorem, an instance of an \emph{invariance principle}, says more:
+\begin{equation}\label{L17:eq:2dclt}
+  \bigl( \ip{a}{x}, \ip{b}{x} \bigr) \text{ is approximately distributed as }
+  \bigl( \ip{a}{g}, \ip{b}{g} \bigr)
+\end{equation}
+as a pair. For the Gaussian pair the probability of different signs is
+exactly $\arccos(\ip{a}{b}) / \pi$, by the following two facts.
+
+\begin{fact}\label{L17:fact:sphere}
+If $g$ is a standard Gaussian vector in $\R^d$, then $g / \norm{g}_2$ is
+uniformly distributed on the unit sphere of $\R^d$.
+\end{fact}
+
+\begin{lemma}\label{L17:lem:sheppard}
+Let $a, b \in \R^d$ be unit vectors and $g$ a standard Gaussian vector in
+$\R^d$. Then
+\[
+  \Pr\bigl[ \sign \ip{a}{g} \ne \sign \ip{b}{g} \bigr]
+  = \frac{\arccos \ip{a}{b}}{\pi} .
+\]
+\end{lemma}
+
+\begin{proof}
+The events $\ip{a}{g} = 0$ and $\ip{b}{g} = 0$ have probability $0$. By
+\cref{L17:fact:sphere}, the hyperplane orthogonal to $g$ is the random
+hyperplane of the Goemans--Williamson rounding (\cref{ch:L04}), and the signs
+differ exactly when this hyperplane separates $a$ from $b$. By the analysis
+in \cref{ch:L04}, this happens with probability $\theta / \pi$, where
+$\theta = \arccos \ip{a}{b}$ is the angle between $a$ and $b$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L17:lem:majn}]
+\added{We make the argument precise without conditioning on $\mu$. The
+vectors $Z_i = (x_i, x_i \mu_i) \in \R^2$, $i = 1, \dots, n$, are independent
+and identically distributed, with mean $0$, $\E[x_i^2] = \E[(x_i \mu_i)^2] = 1$
+and $\E[x_i \cdot x_i \mu_i] = \E[\mu_i] = \rho$. By the multidimensional
+central limit theorem, $n^{-1/2} \sum_{i=1}^n Z_i$ converges in distribution
+to a centered Gaussian vector $(G_1, G_2)$ with $\E[G_1^2] = \E[G_2^2] = 1$
+and $\E[G_1 G_2] = \rho$. Let
+$A = \{ (u, w) \in \R^2 : uw < 0 \}$. For odd $n$, $\operatorname{Maj}_n$
+passes exactly when $n^{-1/2} \sum_i Z_i \in A$. The boundary of $A$ lies in
+the union of the two coordinate axes, which has probability $0$ under the
+law of $(G_1, G_2)$ because $\Pr[G_1 = 0] = \Pr[G_2 = 0] = 0$. By the
+portmanteau theorem,
+\[
+  \Pr\bigl[ \operatorname{Maj}_n \text{ passes} \bigr]
+  \longrightarrow \Pr\bigl[ (G_1, G_2) \in A \bigr]
+  \qquad \text{as } n \to \infty \text{ through odd values.}
+\]
+Finally, choose unit vectors $a', b' \in \R^2$ with $\ip{a'}{b'} = \rho$ and
+let $g$ be a standard Gaussian vector in $\R^2$. The pair
+$(\ip{a'}{g}, \ip{b'}{g})$ is a centered Gaussian vector with the same
+covariances as $(G_1, G_2)$, so it has the same law, and by \cref{L17:lem:sheppard}
+$\Pr[(G_1, G_2) \in A] = \arccos(\rho) / \pi$. The convergence gives $n_0$
+for every $\varepsilon > 0$.}
+\end{proof}
+
+\begin{remark}\label{L17:rem:clt}
+\added{For a fixed unit vector $a$, the approximation of $\ip{a}{x}$ by
+$\ip{a}{g}$ is made quantitative by the Berry--Esseen theorem.
+O'Donnell's notes~\cite{odonnell2007lecture} prove a version of it by the
+Lindeberg replacement method, which replaces the bits $x_1, \dots, x_n$ by
+Gaussians one at a time and bounds the change caused by each replacement.
+The same method applies to pairs such as~\eqref{L17:eq:2dclt} and to
+low-degree polynomials, and this is how the invariance principle below is
+proved.}
+\end{remark}
+
+\subsection{Low-influence functions and the invariance principle}
+
+Such invariance principles generalize greatly, from the linear functions
+$\ip{a}{x}$ to low-degree polynomials with small influences. The resulting
+theorem says that, \added{when $\rho \le 0$}, among functions with small
+low-degree influences, none passes the two-query test much more often than
+majority does.
+
+\begin{theorem}[Majority is stablest~{\cite{mossel2010noise,khot2007optimal}}]\label{L17:thm:mis}
+Let \added{$\rho \in (-1, 0]$} and $\varepsilon > 0$. There exist $\tau > 0$
+and $\delta > 0$ such that for every $n \ge 1$ and every
+$f \colon \{-1, 1\}^n \to \{-1, 1\}$ with
+$\operatorname{Inf}_i^{1/\delta}(f) \le \tau$ for all $i \in [n]$,
+\[
+  \Pr\bigl[ f \text{ passes the test of \cref{L17:alg:test}} \bigr]
+  \le \frac{\arccos(\rho)}{\pi} + \varepsilon .
+\]
+\end{theorem}
+
+We state this theorem without proof. Its proof has two steps. An invariance
+principle, which extends~\eqref{L17:eq:2dclt} to low-degree polynomials whose
+variables all have small influence, shows that the pair $(f(x), f(y))$
+behaves like $(F(g), F(g'))$, where $F$ is the polynomial
+$\sum_S \hat f(S) \prod_{i \in S} z_i$ in real variables $z$ and $(g, g')$
+is a $\rho$-correlated pair of standard Gaussian vectors; in particular,
+$F(g)$ lies in $[-1, 1]$ up to a small error. So the passing probability
+$\E\bigl[\frac12 - \frac12 f(x) f(y)\bigr]$ is close to
+$\E\bigl[\frac12 - \frac12 F(g) F(g')\bigr]$. The largest possible value of
+this expectation, over functions $F$ with values in $[-1, 1]$, is the
+max-cut of the $\rho$-correlated Gaussian analogue of the sphere graph, and
+its analysis is the analysis of the Feige--Schechtman integrality gap
+instance~\cite{feige2002optimality} of \cref{ch:L05}: halfspaces through
+the origin are optimal~\cite{borell1985geometric}, and they cut an
+$\arccos(\rho)/\pi$ fraction.
+
+\begin{remark}\label{L17:rem:rhopos}
+\added{The hypothesis $\rho \le 0$ is needed. For $\rho \in (0, 1)$, the
+parity function $\chi_{[n]}$ with $n > 1/\delta$ has
+$\operatorname{Inf}_i^{1/\delta}(\chi_{[n]}) = 0$ for every $i$, and by
+\eqref{L17:eq:stab} it passes with probability $\frac12 - \frac12 \rho^n$,
+which tends to $\frac12 > \arccos(\rho)/\pi$. For $\rho \le 0$ there is no
+counterexample of this kind: the parity function passes with probability at
+most $\frac12 + \frac12 \abs{\rho}^n$, while
+$\arccos(\rho)/\pi \ge \frac12$.}
+\end{remark}
+
+To summarize, for $\rho \in (-1, 0)$ the test of \cref{L17:alg:test} has
+\begin{enumerate}
+  \item completeness $c = \frac12 - \frac12 \rho$: every dictator passes with
+    probability $c$ (\cref{L17:lem:dict});
+  \item soundness $s = \arccos(\rho)/\pi$, the soundness of the
+    Feige--Schechtman integrality gap: by \cref{L17:thm:mis}, for every
+    $\varepsilon > 0$ there are $\tau, \delta > 0$ such that every function
+    whose coordinates all have $(1/\delta)$-degree influence at most $\tau$
+    passes with probability at most $\arccos(\rho)/\pi + \varepsilon$.
+\end{enumerate}
+\added{Here $s < c$, because $\rho \mapsto \arccos(\rho)/\pi$ is strictly
+convex on $[-1, 0]$ and agrees with $\frac12 - \frac12 \rho$ at $\rho = -1$
+and $\rho = 0$.} At $\rho = \rho_*$ the ratio $s / c$ is the
+Goemans--Williamson constant $\alpha_{\mathrm{GW}}$ of \cref{ch:L16}.
+
+\subsection{From dictator tests to hardness}
+
+A dictator test becomes a hardness result once we compose it with a unique
+game. We first fix the kind of problem the test produces.
+
+\begin{definition}\label{L17:def:maxf}
+Let $q \ge 1$ and let $\mathcal{F}$ be a finite family of predicates
+$P \colon \{-1, 1\}^q \to \{0, 1\}$. An instance $\Phi$ of
+\emph{Max-$\mathcal{F}$} consists of a finite set $U$ of variables and a
+finite probability distribution, with rational probabilities, on
+\emph{constraints}; a constraint is a pair $(P, (u_1, \dots, u_q))$ with
+$P \in \mathcal{F}$ and $u_1, \dots, u_q \in U$. An assignment
+$a \colon U \to \{-1, 1\}$ \emph{satisfies} the constraint if
+$P(a(u_1), \dots, a(u_q)) = 1$. The \emph{value} $\mathrm{val}(\Phi)$ is the
+largest probability, over assignments $a$, that a random constraint is
+satisfied by $a$. For $0 \le s < c \le 1$, the
+\emph{$(c, s)$-Max-$\mathcal{F}$} problem and its NP-hardness are defined
+as for Max-2-Lin$(p)$ in \cref{ch:L16}: given $\Phi$ with
+$\mathrm{val}(\Phi) \ge c$ or $\mathrm{val}(\Phi) \le s$, decide which holds.
+\end{definition}
+
+Max-Cut is Max-$\{P_{\ne}\}$: the variables are the vertices of a graph, a
+constraint $(P_{\ne}, (u, w))$ is an edge with weight equal to its
+probability, and an assignment is a cut. (A constraint $(P_{\ne}, (u, u))$, a
+loop, is never satisfied.) The checks of a dictator test with predicates in
+$\mathcal{F}$ look exactly like the constraints of Max-$\mathcal{F}$, and the
+reduction below replaces each query point by a variable.
+
+The reduction needs the soundness of the test for functions with values in
+$[-1, 1]$ as well. \added{Such a function
+$h \colon \{-1, 1\}^n \to [-1, 1]$ is run on a test as a randomized function:
+each query $x^j$ is answered by an independent random sign $Z_j$ with
+$\E[Z_j] = h(x^j)$, and $\operatorname{acc}_T(h)$ is the probability that
+$P(Z_1, \dots, Z_q) = 1$. For a Boolean-valued $h$ this is the acceptance
+probability of \cref{L17:def:test}. For the test of \cref{L17:alg:test},
+$\Pr[Z_1 \ne Z_2] = \frac12 - \frac12 h(x) h(y)$, so
+$\operatorname{acc}(h) = \E\bigl[ \frac12 - \frac12 h(x) h(x \cdot \mu) \bigr]$.}
+
+\begin{theorem}[Reduction]\label{L17:thm:reduction}
+Let $q \ge 1$, let $\mathcal{F}$ be a finite family of predicates on
+$\{-1, 1\}^q$, and let $0 \le s < c \le 1$. Suppose that for every
+$\eta > 0$ there exist $\tau > 0$ and $\delta > 0$ such that for every
+$n \ge 1$ there is a $q$-query dictator test $T$ on $\{-1, 1\}^n$, all of
+whose predicates lie in $\mathcal{F}$, with the following properties.
+\begin{enumerate}
+  \item All $n$ dictators pass with probability at least $c$.
+  \item Every $h \colon \{-1, 1\}^n \to \added{[-1, 1]}$ with
+    $\operatorname{Inf}_i^{1/\delta}(h) \le \tau$ for all $i \in [n]$
+    satisfies $\operatorname{acc}_T(h) \le s + \eta$.
+\end{enumerate}
+Assume the Unique Games Conjecture. Then for every $\eta$ with
+$0 < \eta < (c - s)/2$, the $(c - \eta, s + \eta)$-Max-$\mathcal{F}$ problem
+is NP-hard.
+\end{theorem}
+
+We have discussed such a test for the predicate $P_{\ne}$, the Max-Cut type
+predicate. In \cref{ch:L18} we prove the theorem for Max-Cut, with the test of
+\cref{L17:alg:test}; the construction and the analysis are general and apply
+to every family $\mathcal{F}$. \Cref{ch:L18} also explains why property~2 is
+needed for $[-1, 1]$-valued functions and not only for Boolean-valued ones:
+the proof applies it to averages of Boolean-valued functions.
+
+\subsection{The reduction for Max-Cut}
+
+We now construct the Max-Cut instance. The input is an instance $I$ of
+Max-2-Lin$(p)$, as in \cref{ch:L16}: variables $x_v$ indexed by a finite set
+$V$, taking values in $\mathbb{F}_p = \{0, 1, \dots, p - 1\}$, and a list of
+equations $x_v + x_w = b_{vw} \pmod p$ with $v \ne w$. We view $I$ as a graph
+$G = (V, E)$ with an edge $\{v, w\}$ for each equation, labeled by
+$b_{vw} = b_{wv} \in \mathbb{F}_p$. To keep the notation light we assume that
+no two equations involve the same pair of variables; the general case is
+handled by treating such equations as parallel edges. Let $\deg(v)$ be the number of edges at $v$.
+\added{Regularity and bipartiteness of $G$ are not needed below.}
+
+We call the values of the variables \emph{labels}. Labels $i$ for $v$ and $j$
+for $w$ \emph{satisfy} the edge $\{v, w\}$ if
+$\added{i + j \equiv b_{vw}} \pmod p$.
+
+\paragraph{The vertices of $H$.}
+The graph $H$ has $\abs{V} \cdot 2^p$ vertices: for each $v \in V$, a copy
+$\{v\} \times \{-1, 1\}^p$ of the $p$-dimensional hypercube, whose coordinates
+we index by the labels $0, 1, \dots, p - 1$. Before choosing the edges, note
+that a cut of $H$ is described by a family of functions
+\[
+  \{ f_v \colon \{-1, 1\}^p \to \{-1, 1\} \}_{v \in V} ,
+\]
+where $f_v(x)$ records the side of the vertex $(v, x)$ of the $v$-th
+hypercube; every such family describes exactly one cut.
+
+\paragraph{Encoding labels by dictators.}
+We use the tester to check that the equations of $I$ are satisfied, so that
+the probability of passing is related to the value of $I$. In fact, we would
+like to be able to learn a good assignment for $I$ by looking at a large cut
+$\{f_v\}_{v \in V}$. The \emph{intended} cuts are those in which every $f_v$
+is a dictator, $f_v = D_i$ for some $i \in \mathbb{F}_p$; we read this as
+assigning the label $i$ to $v$. Suppose that all the $f_v$ are dictators.
+We still have to check that they are the correct dictators, that is, that
+the labels they encode satisfy the equations. For this we compare the
+function at $v$ with the functions at the neighbors of $v$.
+
+\begin{definition}[Opinion of a neighbor]\label{L17:def:opinion}
+For an edge $\{v, w\}$ of $G$, let
+$\sigma_{v \to w} \colon \mathbb{F}_p \to \mathbb{F}_p$ be the permutation
+$\sigma_{v \to w}(i) = b_{vw} - i \pmod p$, and for $x \in \{-1, 1\}^p$ let
+$\sigma_{v \to w}(x) \in \{-1, 1\}^p$ be the point with coordinates
+$\sigma_{v \to w}(x)_i = x_{\sigma_{v \to w}(i)}$. Given a cut
+$\{f_u\}_{u \in V}$, the \emph{opinion of $w$ about $v$} is the function
+\[
+  g_v^w \coloneqq f_w \circ \sigma_{v \to w} \colon
+  \{-1, 1\}^p \to \{-1, 1\} .
+\]
+\end{definition}
+
+Since $b_{vw} = b_{wv}$, we have $\sigma_{v \to w} = \sigma_{w \to v}$, and
+$\sigma_{v \to w}$ is an involution: $b_{vw} - (b_{vw} - i) = i$. For each
+label $i$ of $v$, $\sigma_{v \to w}(i)$ is the unique label of $w$ that
+satisfies the edge together with $i$.
+
+\begin{lemma}\label{L17:lem:opinion}
+Let $\{v, w\}$ be an edge of $G$, and suppose $f_v = D_i$ and $f_w = D_j$,
+where the labels $i$ and $j$ satisfy $\{v, w\}$. Then $g_v^w = f_v$.
+\end{lemma}
+
+\begin{proof}
+For every $x \in \{-1, 1\}^p$,
+$g_v^w(x) = D_j(\sigma_{v \to w}(x)) = x_{\sigma_{v \to w}(j)}
+= x_{b_{vw} - j} = x_i = f_v(x)$, because $i + j \equiv b_{vw}$.
+\end{proof}
+
+So if the $f_u$ are dictators that encode labels satisfying the equations on
+the edges at $v$, then every neighbor's opinion about $v$ agrees with $f_v$.
+Otherwise the opinions $g_v^w$ need not be dictators, nor agree with each
+other. The test of \cref{L17:alg:test}, applied to two opinions about the
+same vertex, checks for such agreement.
+
+\begin{algorithm}[The test, that is, the edge distribution of $H$]\label{L17:alg:H}
+Let $\rho \in (-1, 0)$ be rational.
+\begin{enumerate}
+  \item Pick $v \in V$ \added{with probability $\deg(v) / (2 \abs{E})$}.
+  \item Pick two random edges $\{v, w_1\}$ and $\{v, w_2\}$ at $v$,
+    independently and uniformly among the $\deg(v)$ edges at $v$.
+  \item Apply the tester of \cref{L17:alg:test} to $g_v^{w_1}$ and
+    $g_v^{w_2}$: choose $x \in \{-1, 1\}^p$ uniformly and $\mu$ as there, and
+    check whether $g_v^{w_1}(x) \ne g_v^{w_2}(\added{x \cdot \mu})$.
+\end{enumerate}
+\end{algorithm}
+
+When $G$ is $d$-regular, the vertex $v$ in step~1 is uniformly distributed.
+\added{With the degree-proportional choice, each of $\{v, w_1\}$ and
+$\{v, w_2\}$ is a uniformly random edge of $G$ for every graph $G$: the
+ordered pair $(v, w_1)$ equals a given orientation $(v, w)$ of a given edge
+with probability $\deg(v)/(2\abs{E}) \cdot 1/\deg(v) = 1/(2\abs{E})$.}
+
+By \cref{L17:def:opinion}, the check in step~3 compares the side of the vertex
+$(w_1, \sigma_{v \to w_1}(x))$ with the side of the vertex
+$(w_2, \sigma_{v \to w_2}(x \cdot \mu))$. We let $H$ be the weighted graph on
+the vertex set above in which each such pair is an edge whose weight is the
+probability that the test produces it (\cref{L17:fig:H}). Then, for every
+cut $\{f_u\}_{u \in V}$ of $H$, the probability that the test passes equals
+the weight of the edges that the cut cuts, the value of the cut; the
+max-cut of $H$ is the largest passing probability over all cuts. For fixed
+$p$, the graph $H$ has $\abs{V} \cdot 2^p$ vertices and at most
+$2 \abs{E} \cdot (\max_v \deg(v)) \cdot 4^p$ edges with rational weights, so
+it is computed from $I$ in polynomial time.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[pt/.style={circle, fill, inner sep=1.3pt}]
+  \node[pt, label=left:{$v$}] (v) at (0, 0) {};
+  \node[pt, label=above:{$w_1$}] (w1) at (2.6, 1.3) {};
+  \node[pt, label=below:{$w_2$}] (w2) at (2.6, -1.3) {};
+  \draw (v) -- (w1);
+  \draw (v) -- (w2);
+  \foreach \y/\nm in {0.75/A, -2.1/B} {
+    \begin{scope}[shift={(4.2, \y)}]
+      \draw[thin] (0,0) rectangle (1.2,1.2);
+      \draw[thin] (0.45,0.35) rectangle (1.65,1.55);
+      \draw[thin] (0,0) -- (0.45,0.35) (1.2,0) -- (1.65,0.35)
+                  (0,1.2) -- (0.45,1.55) (1.2,1.2) -- (1.65,1.55);
+      \coordinate (\nm lo) at (1.65,0.35);
+      \coordinate (\nm hi) at (1.65,1.55);
+    \end{scope}
+  }
+  \draw[dotted, thin] (w1) -- (4.2, 1.35);
+  \draw[dotted, thin] (w2) -- (4.2, -1.5);
+  \node[pt] (a) at (Alo) {};
+  \node[pt] (b) at (Bhi) {};
+  \draw[dashed, thick] (a) -- (b);
+  \node[right, font=\small] at ([xshift=2pt]a) {$(w_1, \sigma_{v \to w_1}(x))$};
+  \node[right, font=\small] at ([xshift=2pt]b) {$(w_2, \sigma_{v \to w_2}(x \cdot \mu))$};
+\end{tikzpicture}
+\caption{An edge of $H$ (dashed). The test picks a vertex $v$ of $G$ and two
+neighbors $w_1, w_2$, and joins a vertex of the hypercube of $w_1$ to a vertex
+of the hypercube of $w_2$.}
+\label{L17:fig:H}
+\end{figure}
+
+We stress that the edge distribution typically produces edges between
+vertices of two \emph{different} hypercubes, those of two different neighbors
+$w_1$ and $w_2$ of $v$, and not edges inside one hypercube. The hypercube
+graph of \cref{ch:L16} enters only through the test, which is applied to the
+opinions $g_v^{w_1}$ and $g_v^{w_2}$ of two neighbors about the same vertex.
+\Cref{ch:L18} proves the completeness and the soundness of this reduction and
+discusses the generalization to other predicates.

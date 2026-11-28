@@ -1,0 +1,441 @@
+\section{Sparsest Cut: Spectral Partitioning and the Cheeger Bounds}\label{ch:L08}
+\chaptersource{Lecture of September 17, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+This lecture approaches the sparsest cut problem of \cref{ch:L06} through
+eigenvalues; Trevisan's lecture notes~\cite{trevisan2016lecture} cover this
+material in more detail. For a $d$-regular graph with unit capacities, relaxing the
+sparsest cut problem from $\pm 1$ vectors to real vectors gives the lower
+bound $\lambda_2 / n$ on the sparsity, where $\lambda_2$ is the second
+smallest eigenvalue of the Laplacian. The Cheeger bounds complement it with
+an upper bound $O(\sqrt{d \lambda_2}/n)$, and the proof of the upper bound
+is an algorithm, spectral partitioning: it sorts the vertices by their
+entries in an eigenvector and returns the best prefix cut. The hypercube and
+the cycle show that both bounds can be tight. We also discuss the
+conductance and the normalized Laplacian, which play the same roles for
+irregular graphs, and what the Cheeger bounds say about expanders.
+
+Throughout the lecture, $G = (V, E)$ is a $d$-regular graph without loops
+or parallel edges, with $n = \abs{V} \ge 2$ vertices, $d \ge 1$, and unit
+capacities. As in \cref{ch:L06}, the sparsity of a cut
+$\emptyset \ne S \subsetneq V$ is
+$\phi(S) = \abs{E(S, \bar S)} / (\abs{S} \cdot \abs{\bar S})$, here written
+with a lowercase $\phi$, and $\phi(G) = \min_{\emptyset \ne S \subsetneq V}
+\phi(S)$. The Laplacian of $G$ is $L_G = dI - A_G$, where $A_G$ is the
+adjacency matrix, and its eigenvalues are
+$\lambda_1 \le \lambda_2 \le \dots \le \lambda_n$. For every
+$x \in \R^V$,
+\begin{equation}\label{L08:eq:quadform}
+  x^{\top} L_G x = \sum_{\{i, j\} \in E} (x_i - x_j)^2 ,
+\end{equation}
+so $L_G$ is positive semidefinite and $L_G \one = 0$. Hence the all-ones
+vector $\one$ is an eigenvector for the \added{smallest} eigenvalue
+$\lambda_1 = 0$.
+
+\subsection{A spectral lower bound}
+
+For $S \subseteq V$, let $x \in \{-1, 1\}^V$ be $1$ on $S$ and $-1$ on
+$\bar S$. An edge or a pair contributes $(x_i - x_j)^2 = 4$ if it is
+separated by the cut and $0$ otherwise, so
+\[
+  \phi(S)
+  = \frac{\sum_{\{i, j\} \in E} (x_i - x_j)^2}{\sum_{i < j} (x_i - x_j)^2}
+  = \frac{2 \sum_{\{i, j\} \in E} (x_i - x_j)^2}{\sum_{(i, j) \in V \times V} (x_i - x_j)^2} ,
+\]
+where the first denominator sums over unordered pairs and the second over
+ordered pairs. This is very similar to the formulation of Max-Cut in
+\cref{ch:L04}. Hence $\phi(G)$ is the minimum of the right side over all
+nonconstant $x \in \{-1, 1\}^V$. If we relax this to all nonconstant
+$x \in \R^V$, the minimum can only fall. Two observations simplify the
+relaxation.
+\begin{enumerate}
+  \item Both the numerator and the denominator depend only on differences
+    $x_i - x_j$, so shifting $x$ by a multiple of $\one$ changes neither.
+    We may therefore assume that $x \perp \one$, that is,
+    $\sum_i x_i = 0$.
+  \item For every $x \in \R^V$,
+    \[
+      \sum_{(i, j) \in V \times V} (x_i - x_j)^2
+      = 2n \sum_{i \in V} x_i^2 - 2 \Bigl( \sum_{i \in V} x_i \Bigr)^2 ,
+    \]
+    and for $x \perp \one$ the last term vanishes.
+\end{enumerate}
+With \eqref{L08:eq:quadform}, the relaxation is therefore
+\[
+  \min_{x \perp \one,\ x \neq 0}
+  \frac{2 \sum_{\{i, j\} \in E} (x_i - x_j)^2}{2n \sum_{i \in V} x_i^2}
+  = \frac{1}{n} \min_{x \perp \one,\ x \neq 0} \frac{x^{\top} L_G x}{x^{\top} x}
+  = \frac{\lambda_2(L_G)}{n} \le \phi(G) .
+\]
+The last equality is the Courant--Fischer theorem: $\one$ is an
+eigenvector for $\lambda_1$, so the minimum of the Rayleigh quotient over
+the vectors orthogonal to $\one$ is the second eigenvalue. We have proved
+the following.
+
+\begin{theorem}\label{L08:thm:lower}
+For every $\emptyset \ne S \subsetneq V$, we have
+$\phi(S) \ge \lambda_2(L_G)/n$.
+\end{theorem}
+
+The Cheeger inequality bounds $\phi(G)$ from above by a function of
+$\lambda_2$ as well. This gives a good characterization of $\phi(G)$ for
+some families of graphs, especially expanders, although it can be poor for
+other families, such as the cycle (\cref{L08:ex:cycle}).
+
+\begin{remark}\label{L08:rem:variants}
+There are many variants of sparsity. Besides the sparsity, the edge
+expansion $\abs{E(S, \bar S)} / \min\{\abs{S}, \abs{\bar S}\}$ is between
+$n/2$ and $n$ times the sparsity (\cref{L06:prop:sparsity-expansion}), and
+the \emph{conductance} is
+$\abs{E(S, \bar S)} / \min\{ \sum_{v \in S} \deg(v), \sum_{v \in \bar S} \deg(v) \}$.
+For irregular graphs one may need the normalized Laplacian
+$I - D^{-1/2} A D^{-1/2}$, where $D$ is the diagonal matrix of degrees
+(\cref{L08:subsec:discussion}). These quantities are related, but a
+version of Cheeger's inequality found in the literature should be checked
+to relate exactly the quantities at hand; otherwise a translation is
+needed.
+\end{remark}
+
+The main result of the lecture is the following pair of bounds.
+
+\begin{theorem}[Cheeger bounds~{\cite{cheeger1970lower,alon1985lambda1}}]\label{L08:thm:cheeger}
+The sparsity of the $d$-regular graph $G$ satisfies
+\[
+  \frac{\lambda_2(L_G)}{n} \le \added{\phi(G)} \le
+  \added{\frac{8 \sqrt{d \, \lambda_2(L_G)}}{n}} .
+\]
+Moreover, the cut found by \cref{L08:alg:sweep} has sparsity at most
+$8 \sqrt{d \, \lambda_2(L_G)} / n$.
+\end{theorem}
+
+The lower bound is \cref{L08:thm:lower}. There are graphs on which each of
+the bounds is tight up to a constant factor (\cref{L08:ex:hypercube,L08:ex:cycle}).
+
+\subsection{The upper bound: spectral partitioning}
+
+The proof of the upper bound is algorithmic.
+
+\begin{algorithm}[Spectral partitioning]\label{L08:alg:sweep}
+Find an eigenvector $x \in \R^V$ of $L_G$ for $\lambda_2$ with
+$x \perp \one$. Order the vertices as $v_1, \dots, v_n$ so that
+$x_{v_1} \le x_{v_2} \le \dots \le x_{v_n}$, and let
+$S_i = \{v_1, \dots, v_i\}$. Output the set $S_i$, $1 \le i \le n - 1$,
+with the smallest sparsity $\phi(S_i)$.
+\end{algorithm}
+
+Such an eigenvector exists by the spectral theorem, since $L_G$ has an
+orthonormal eigenbasis containing $\one / \sqrt{n}$. The sets $S_i$ are the
+\emph{level cuts} (or threshold cuts) of $x$: every nonempty set
+$\{v : x_v \le \theta\}$ other than $V$, and the complement of every
+nonempty set $\{v : x_v \ge \theta\}$ other than $V$, is one of the
+$S_i$, whatever the order of equal entries. For $x \ne 0$ we write
+\[
+  R(x) = \frac{\sum_{\{i, j\} \in E} (x_i - x_j)^2}{\sum_{i \in V} x_i^2}
+  = \frac{x^{\top} L_G x}{x^{\top} x}
+\]
+for the \emph{Rayleigh quotient} of $x$; for the eigenvector $x$ of
+\cref{L08:alg:sweep}, $R(x) = \lambda_2$. The proof has two lemmas. The
+first breaks $x$ into (almost) its positive and negative parts.
+
+\begin{lemma}\label{L08:lem:split}
+Let $x \in \R^V$ with $x \perp \one$ and $x \neq 0$. There are nonzero
+vectors $y, z \in \R^V_{\ge 0}$ with disjoint supports such that
+\[
+  R(y) \le 8 R(x) \quad\text{and}\quad R(z) \le 8 R(x) ,
+\]
+and such that every level set $\{i : y_i^2 \ge \alpha\}$ and
+$\{i : z_i^2 \ge \alpha\}$ with $\alpha > 0$ is of the form
+$\{i : x_i \ge \theta\}$ or $\{i : x_i \le \theta\}$ for some
+$\theta \in \R$.
+\end{lemma}
+
+\begin{proof}
+Scaling does not change Rayleigh quotients or level sets, so let
+$\norm{x}_2 = 1$; then $R(x) = \sum_{\{i, j\} \in E} (x_i - x_j)^2$.
+
+\emph{First try.} Let $y = \max(x, 0)$ and $z = -\min(x, 0)$,
+componentwise. For example, $x = (-0.7, -0.3, 0, 0.5, 1.2)$ gives
+$y = (0, 0, 0, 0.5, 1.2)$ and $z = (0.7, 0.3, 0, 0, 0)$. The maps
+$t \mapsto \max(t, 0)$ and $t \mapsto -\min(t, 0)$ do not increase
+distances, so
+\begin{equation}\label{L08:eq:star}
+  \sum_{\{i, j\} \in E} (y_i - y_j)^2 \le \sum_{\{i, j\} \in E} (x_i - x_j)^2
+  \quad\text{and}\quad
+  \sum_{\{i, j\} \in E} (z_i - z_j)^2 \le \sum_{\{i, j\} \in E} (x_i - x_j)^2 .
+\end{equation}
+If $\norm{y}_2^2 \ge 1/4$ and $\norm{z}_2^2 \ge 1/4$, then
+$R(y), R(z) \le 4 R(x)$, and we are done. But one of the parts may be
+small even though $x \perp \one$: for
+$x = (1, -\frac{1}{n-1}, \dots, -\frac{1}{n-1})$ we have
+$\norm{z}_2^2 = \frac{1}{n-1}$, while $\norm{x}_2^2 = \frac{n}{n-1}$.
+
+\emph{Second try: shift $x$.} Replacing $x$ by $-x$ exchanges $y$ and $z$,
+so we may assume that $\norm{z}_2^2 < 1/4$, and hence
+$\norm{y}_2^2 = 1 - \norm{z}_2^2 > 3/4$. Let
+\[
+  x' = x - \frac{1}{2\sqrt{n}} \one , \qquad
+  y' = \max(x', 0) , \qquad z' = -\min(x', 0) .
+\]
+The shift moves mass to help $z$. It does not change the differences
+$x_i - x_j$, so \eqref{L08:eq:star} still holds for $y'$ and $z'$. Since
+$x \perp \one$, Pythagoras gives
+$\norm{x'}_2^2 = \norm{x}_2^2 + \norm{\frac{1}{2\sqrt{n}} \one}_2^2 = 5/4$.
+\begin{itemize}
+  \item Because the shift is negative, $0 \le y'_i \le y_i$ for all $i$, so
+    $\norm{y'}_2^2 \le \norm{y}_2^2 \le \norm{x}_2^2 = 1$. As $y'$ and $z'$
+    have disjoint supports,
+    $\norm{z'}_2^2 = \norm{x'}_2^2 - \norm{y'}_2^2 \ge 5/4 - 1 = 1/4$.
+  \item Since $y_i \le y'_i + \frac{1}{2\sqrt{n}}$ and
+    $(a + b)^2 \le 2(a^2 + b^2)$,
+    \[
+      \frac34 \le \norm{y}_2^2 = \sum_i y_i^2
+      \le \sum_i \Bigl( y'_i + \frac{1}{2\sqrt{n}} \Bigr)^2
+      \le 2 \sum_i \Bigl( (y'_i)^2 + \frac{1}{4n} \Bigr)
+      = 2 \norm{y'}_2^2 + \frac12 ,
+    \]
+    so $\norm{y'}_2^2 \ge 1/8$.
+\end{itemize}
+Hence $y'$ and $z'$ are nonzero, have disjoint supports, and satisfy
+$R(y') \le 8 R(x)$ and $R(z') \le 4 R(x)$ by \eqref{L08:eq:star}; take
+$y = y'$ and $z = z'$.
+
+\emph{Level sets.} In both tries, $y = \max(x - c\one, 0)$ and
+$z = -\min(x - c\one, 0)$ for some $c \in \R$, possibly after replacing $x$
+by $-x$. For $\alpha > 0$,
+$\{i : y_i^2 \ge \alpha\} = \{i : x_i \ge c + \sqrt{\alpha}\}$ and
+$\{i : z_i^2 \ge \alpha\} = \{i : x_i \le c - \sqrt{\alpha}\}$: all we
+have done is shift and truncate $x$, so level sets of $y$ and $z$ are level
+sets of $x$.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small}]
+  \draw[->] (0, 0) -- (6.4, 0) node[right] {$i$ (sorted)};
+  \draw[->] (0, -1.6) -- (0, 1.9) node[above] {$x_i$};
+  \draw[thick] plot[smooth, domain=0.2:6] (\x, {1.6*tanh(1.1*(\x-3.3))});
+  \draw[dashed] (0, 0.45) -- (6.2, 0.45);
+  \node[left] at (0, 0.45) {$c$};
+  \node at (4.4, 2.1) {$y$: part above $c$};
+  \node at (2.0, -1.95) {$z$: part below $c$};
+\end{tikzpicture}
+\caption{The vectors of \cref{L08:lem:split}: the entries of $x$ in sorted
+order, the threshold $c$ ($c = 0$ in the first try,
+$c = 1/(2\sqrt{n})$ in the second), and the parts $y$ above and $z$ below
+it.}
+\label{L08:fig:split}
+\end{figure}
+
+Since $y$ and $z$ have disjoint supports, at least one of them has support
+of size at most $n/2$. The second lemma finds a good level cut inside such
+a support.
+
+\begin{lemma}\label{L08:lem:levelset}
+Let $y \in \R^V_{\ge 0}$, $y \neq 0$, with
+$\abs{\{i : y_i > 0\}} \le n/2$. There is a level set
+$S = \{i : y_i^2 \ge \alpha\}$ with $\alpha > 0$, contained in the support
+of $y$, such that
+\[
+  \frac{\abs{E(S, \bar S)}}{\abs{S}} \le \sqrt{2 d R(y)}
+  \qquad\text{and hence}\qquad
+  \phi(S) \le \frac{\sqrt{8 d R(y)}}{n} .
+\]
+\end{lemma}
+
+\begin{proof}
+Scaling does not change $R(y)$, so we may assume that $\max_i y_i = 1$,
+and hence $y_i \in [0, 1]$ for all $i$. Choose $\alpha$ uniformly at random
+in $(0, 1]$, and let $S_\alpha = \{i : y_i^2 \ge \alpha\}$, a random set.
+It is nonempty, because it contains a vertex with $y_i = 1$, and it is
+contained in the support of $y$. An edge $\{i, j\}$ is cut by $S_\alpha$
+exactly when one of $y_i^2, y_j^2$ is less than $\alpha$ and the other is
+at least $\alpha$, so
+\begin{align*}
+  \E \bigl[ \abs{E(S_\alpha, \bar S_\alpha)} \bigr]
+  &= \sum_{\{i, j\} \in E} \Pr_\alpha \bigl[ \min(y_i^2, y_j^2) < \alpha \le \max(y_i^2, y_j^2) \bigr]
+   = \sum_{\{i, j\} \in E} \abs{y_i^2 - y_j^2} \\
+  &= \sum_{\{i, j\} \in E} \abs{y_i - y_j} (y_i + y_j) \\
+  &\le \sqrt{\sum_{\{i, j\} \in E} (y_i - y_j)^2} \cdot
+       \sqrt{\sum_{\{i, j\} \in E} (y_i + y_j)^2} \\
+  &\le \sqrt{\sum_{\{i, j\} \in E} (y_i - y_j)^2} \cdot
+       \sqrt{2 d \sum_{i \in V} y_i^2}
+   = \sqrt{2 d R(y)} \sum_{i \in V} y_i^2 .
+\end{align*}
+The first inequality is Cauchy--Schwarz. The second uses
+$(y_i + y_j)^2 \le 2(y_i^2 + y_j^2)$ and the fact that each vertex lies on
+exactly $d$ edges, and the last equality uses the definition of $R(y)$. On the other hand,
+$\E \abs{S_\alpha} = \sum_i \Pr_\alpha[y_i^2 \ge \alpha] = \sum_i y_i^2$.
+Therefore
+\[
+  \E \Bigl[ \abs{E(S_\alpha, \bar S_\alpha)} - \sqrt{2 d R(y)} \, \abs{S_\alpha} \Bigr] \le 0 ,
+\]
+and by the probabilistic method there is $\alpha \in (0, 1]$ with
+$\abs{E(S_\alpha, \bar S_\alpha)} / \abs{S_\alpha} \le \sqrt{2 d R(y)}$.
+Since $\abs{S_\alpha} \le n/2$, we have $\abs{\bar S_\alpha} \ge n/2$, and
+\[
+  \phi(S_\alpha) = \frac{\abs{E(S_\alpha, \bar S_\alpha)}}{\abs{S_\alpha} \cdot \abs{\bar S_\alpha}}
+  \le \frac{\abs{E(S_\alpha, \bar S_\alpha)}}{\abs{S_\alpha} \cdot n/2}
+  \le \frac{2}{n} \sqrt{2 d R(y)} = \frac{\sqrt{8 d R(y)}}{n} .
+\]
+So the best level set has at most this sparsity.
+\end{proof}
+
+\begin{proof}[Proof of the upper bound in \cref{L08:thm:cheeger}]
+Let $x$ be the eigenvector of \cref{L08:alg:sweep}, so that
+$R(x) = \lambda_2$. \Cref{L08:lem:split} gives $y$ and $z$, and one of them,
+say $w$, has support of size at most $n/2$ and $R(w) \le 8 \lambda_2$. By
+\cref{L08:lem:levelset}, a level set $S$ of $w$ has
+$\phi(S) \le \sqrt{8 d \cdot 8 \lambda_2} / n = 8 \sqrt{d \lambda_2} / n$.
+By \cref{L08:lem:split}, $S$ is a set $\{i : x_i \ge \theta\}$ or
+$\{i : x_i \le \theta\}$, and $S \ne V$ because
+$\abs{S} \le n/2 < n$. Either $S$ or $\bar S$ is one of the sets $S_i$ of
+\cref{L08:alg:sweep}, and $\phi(S) = \phi(\bar S)$. So the output of the
+algorithm has sparsity at most $8 \sqrt{d \lambda_2} / n$, and so does the
+best cut of $G$.
+\end{proof}
+
+\subsection{Tightness and discussion}\label{L08:subsec:discussion}
+
+To recap, the Cheeger bounds say that
+\[
+  \Omega\Bigl( \frac{\lambda_2}{n} \Bigr) \le \phi(G)
+  \le O\Bigl( \frac{\sqrt{\lambda_2 d}}{n} \Bigr) .
+\]
+When $d$ is a constant and $\lambda_2 = \Omega(1)$, they determine
+$\phi(G)$ up to constant factors. In particular, computing $\lambda_2$
+gives a way to certify that a constant degree graph is an expander, even
+though computing $\phi(G)$ is NP-hard. In general the ratio of the two
+bounds is $O(\sqrt{d/\lambda_2})$, and $\lambda_2$ ranges as follows.
+
+\begin{proposition}\label{L08:prop:range}
+$0 \le \lambda_2(L_G) \le \added{\frac{n}{n-1} \, d \le 2d}$, and
+$\lambda_n(L_G) \le 2d$.
+\end{proposition}
+
+\begin{proof}
+By \eqref{L08:eq:quadform}, $L_G$ is positive semidefinite, so
+$\lambda_2 \ge 0$, and
+$x^{\top} L_G x \le \sum_{\{i, j\} \in E} 2(x_i^2 + x_j^2) = 2d \norm{x}_2^2$
+gives $\lambda_n \le 2d$. \added{The trace of $L_G$ is $nd$, and
+$\lambda_1 = 0$, so $\lambda_2 \le \frac{1}{n-1} \sum_{i=2}^n \lambda_i =
+\frac{nd}{n-1}$.}
+\end{proof}
+
+\added{The upper bound is attained by the complete graph $K_n$, for which
+$d = n - 1$ and $\lambda_2 = n > d$.} When $\lambda_2 = \Omega(d)$, the
+Cheeger bounds are tight up to constant factors; this is the spectral
+definition of an expander, discussed below.
+
+\begin{example}[Hypercube]\label{L08:ex:hypercube}
+Let $G$ be the hypercube on $\{0, 1\}^d$, with an edge between two strings
+that differ in one coordinate, so that $G$ is $d$-regular with $n = 2^d$.
+The cut $S = \{x : x_1 = 0\}$ has $2^{d-1}$ edges and
+$\phi(S) = 2^{d-1} / (2^{d-1} \cdot 2^{d-1}) = 2/n$. Moreover
+$\lambda_2(L_G) = 2$: \added{for $T \subseteq \{1, \dots, d\}$, the vector
+$\chi_T(x) = (-1)^{\sum_{i \in T} x_i}$ is an eigenvector of $L_G$ with
+eigenvalue $2\abs{T}$, and these $2^d$ vectors form an orthogonal basis.}
+By \cref{L08:thm:lower}, $\phi(G) \ge 2/n$, so $\phi(G) = 2/n$ and the
+lower Cheeger bound is tight here.
+\end{example}
+
+\begin{example}[Cycle and path]\label{L08:ex:cycle}
+Let $G = C_n$ be the cycle, with $d = 2$ and $n \ge 3$. Every cut
+$\emptyset \ne S \subsetneq V$ cuts at least two edges and has
+$\abs{S} \cdot \abs{\bar S} \le \lfloor n/2 \rfloor \lceil n/2 \rceil$,
+and the cut into two \added{arcs} of $\lfloor n/2 \rfloor$ and
+$\lceil n/2 \rceil$ vertices cuts exactly two edges. Hence
+\added{$\phi(C_n) = 2/(\lfloor n/2 \rfloor \lceil n/2 \rceil)$}
+$= \Theta(1/n^2)$. \added{A balanced cut that is not of this form can be
+much worse: for even $n$, the set of every second vertex cuts all $n$
+edges and has sparsity $4/n$.} \added{The Laplacian eigenvalues of $C_n$
+are $2 - 2\cos(2\pi j/n)$, $0 \le j < n$, with eigenvectors
+$v \mapsto \cos(2\pi j v/n)$ and $v \mapsto \sin(2\pi j v/n)$, so
+$\lambda_2 = 2 - 2\cos(2\pi/n)$.} Thus $\lambda_2 = \Theta(1/n^2)$ and
+$\sqrt{\lambda_2 d}/n = \Theta(1/n^2)$. The upper Cheeger bound is tight
+up to a constant factor here. The path $P_n$ behaves in the same way:
+\added{$\phi(P_n) = 1/(\lfloor n/2 \rfloor \lceil n/2 \rceil)$ and
+$\lambda_2(L_{P_n}) = 2 - 2\cos(\pi/n)$}, both $\Theta(1/n^2)$, although
+$P_n$ is not regular.
+\end{example}
+
+\paragraph{Irregular graphs and conductance.}
+The bounds generalize to graphs that are not regular, but there it is
+convenient to use the conductance and the normalized Laplacian. Let $G$ be
+a graph without isolated vertices, with $m = \abs{E}$ edges and degree
+matrix $D$. For
+$S \subseteq V$ let $\vol(S) = \added{\sum_{i \in S} \deg(i)}$, so that
+$\vol(S)/\vol(V) = \vol(S)/(2m)$ is the fraction of edge endpoints that lie
+in $S$. The \emph{conductance} of $G$ is
+\[
+  h(G) = \min_{\emptyset \ne S,\ \vol(S) \le \vol(V)/2}
+  \frac{\abs{E(S, \bar S)}}{\vol(S)} ,
+\]
+and its \emph{normalized Laplacian} is
+$\NLap_G = I - D^{-1/2} A_G D^{-1/2}$. In this setting, Cheeger's inequality
+says that
+\begin{equation}\label{L08:eq:cheeger-normalized}
+  \Theta\bigl(\lambda_2(\NLap_G)\bigr) \le h(G) \le
+  \Theta\Bigl(\sqrt{\lambda_2(\NLap_G)}\Bigr) ;
+\end{equation}
+\added{more precisely, $\lambda_2(\NLap_G)/2 \le h(G) \le
+\sqrt{2 \lambda_2(\NLap_G)}$} (for regular graphs, see
+\cite[Theorem~4.1]{trevisan2016lecture}).
+
+As a sanity check, let $G$ be $d$-regular again. For $\abs{S} \le n/2$,
+the conductance of $S$ is
+$\abs{E(S, \bar S)} / \vol(S) = \abs{E(S, \bar S)} / (d \abs{S})
+= \frac{\abs{\bar S}}{d} \, \phi(S)$, which lies between
+$\frac{n}{2d} \phi(S)$ and $\frac{n}{d} \phi(S)$. Also
+$\NLap_G = \frac1d L_G$, so $\lambda_2(\NLap_G) = \lambda_2(L_G)/d$, and
+\eqref{L08:eq:cheeger-normalized} says
+\[
+  \Theta\Bigl( \frac{\lambda_2(L_G)}{d} \Bigr) \le \frac{n}{d} \, \phi(G)
+  \le \Theta\Bigl( \sqrt{\frac{\lambda_2(L_G)}{d}} \Bigr) ,
+\]
+which is what we proved in \cref{L08:thm:cheeger}.
+
+\paragraph{The second eigenvalue as a measure of connectivity.}
+If $G$ has $k$ connected components, then
+$\lambda_1 = \lambda_2 = \dots = \lambda_k = 0$, \added{and
+$\lambda_{k+1} > 0$, so the multiplicity of the eigenvalue $0$ is exactly
+the number of components}. So $\lambda_2 = 0$ exactly when $G$ is
+disconnected.
+The Cheeger bounds give a robust version of this statement.
+\begin{itemize}
+  \item If $\lambda_2$ is close to $0$, then $G$ has a sparse cut, by the
+    upper bound.
+  \item If $\lambda_2$ is far from $0$, then $G$ has no sparse cut, by the
+    lower bound.
+\end{itemize}
+A family of $d$-regular graphs is a family of \emph{spectral expanders}
+if $\lambda_2(L_G) \ge \varepsilon d$ for a constant $\varepsilon > 0$.
+There is then a large spectral gap between $\lambda_1 = 0$ and
+$\lambda_2 = \Omega(d)$, while $\lambda_n \le 2d$ by
+\cref{L08:prop:range}.
+
+\paragraph{Algorithmic aspects.}
+The proof of the upper bound is algorithmic, and it shows more: for every
+$x \perp \one$ with $x \ne 0$, the best level cut of $x$ has sparsity at
+most $8 \sqrt{d \, R(x)} / n$, by \cref{L08:lem:split,L08:lem:levelset}.
+So we do not need to compute an exact eigenvector for the second eigenvalue;
+any vector $x \perp \one$ with a small Rayleigh quotient is good enough.
+Spectral partitioning is commonly used in vision
+applications~\cite{shi2000normalized}, and the eigenvector for $\lambda_2$
+is called the \emph{Fiedler vector}~\cite{fiedler1973algebraic}. Kwok, Lau,
+Lee, Oveis Gharan and Trevisan~\cite{kwok2013improved} showed that spectral
+partitioning performs well even when $\lambda_2$ is small, provided that a
+later eigenvalue $\lambda_k$ is large: for $d$-regular $G$ and every
+$k \ge 2$ with $\lambda_k > 0$, its output $S$ satisfies
+\[
+  \phi(S) \le O\Bigl( \frac{k \, \lambda_2 \added{\sqrt{d}}}{\sqrt{\lambda_k}} \Bigr) \cdot \frac{1}{n} .
+\]
+
+\paragraph{Spectral bounds and the linear program.}
+Cheeger's inequality shows that $\lambda_2(L_G)$ approximates $\phi(G)$
+well when the expansion of $G$ is large, while the integrality gaps of the
+Leighton--Rao linear program arise exactly on such expander-like graphs
+(\cref{L06:thm:gap}). Semidefinite programs, which capture spectral ideas
+as well as the constraints of linear programs, combine the two techniques;
+this leads to the algorithm of Arora, Rao and Vazirani in
+\cref{ch:L10,ch:L11}. Using the second eigenvector to find a sparse cut
+also has a counterpart for Max-Cut, where eigenvector-based methods work
+too (\cref{ch:L09}).

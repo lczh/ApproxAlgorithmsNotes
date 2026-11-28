@@ -1,0 +1,802 @@
+\section{Max-Cut: The Goemans--Williamson Algorithm}\label{ch:L04}
+\chaptersource{Lecture of September 8, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+The Max-Cut problem asks for a partition of the vertices of a graph that cuts
+as many edges as possible. It is NP-hard, and a uniformly random cut already
+cuts half of the edges in expectation, so the question is whether an efficient
+algorithm can beat the ratio $1/2$. We first see that linear programming
+relaxations do not help: the natural linear relaxation, even strengthened by
+constraints for triangles, has value $1$ on every triangle-free graph, and
+much larger linear programs are known to fail as well. We then write Max-Cut
+as a quadratic program, relax it to a semidefinite program, and round its
+solution with a random hyperplane. This is the algorithm of Goemans and
+Williamson~\cite{goemans1995improved}: it finds a cut of expected value at
+least $0.878$ times the optimum, and a cut of expected value at least
+$1 - 2\sqrt{\varepsilon}$ on graphs whose max-cut is at least
+$1 - \varepsilon$. The analysis rests on the rotation invariance of the
+Gaussian distribution and on Sheppard's formula for the probability that a
+random hyperplane separates two unit vectors.
+
+\subsection{The Max-Cut problem}
+
+Throughout this lecture, $G = (V, E)$ is an undirected graph without loops or
+parallel edges, with $n = |V|$ vertices and $m = |E| \ge 1$ edges. For
+$S \subseteq V$ we write $\bar S = V \setminus S$, and $E(S, \bar S)$ for the
+set of edges with exactly one endpoint in $S$.
+
+\begin{definition}\label{L04:def:maxcut}
+The \emph{cut} $(S, \bar S)$ \emph{cuts} the edges in $E(S, \bar S)$, and its
+\emph{value} is $|E(S, \bar S)|/m$. The \emph{max-cut} of $G$ is
+\[
+  \operatorname{maxcut}(G) \coloneqq \max_{S \subseteq V} \frac{|E(S, \bar S)|}{m}
+  \in [0, 1] .
+\]
+The \emph{Max-Cut problem} is, given $G$, to find a set $S \subseteq V$ that
+maximizes $|E(S, \bar S)|$.
+\end{definition}
+
+Strictly speaking, $\operatorname{maxcut}(G)$ is the normalized max-cut; since
+we never use the unnormalized maximum, we simply call it the max-cut of $G$.
+
+\begin{fact}\label{L04:fact:np-hard}
+Computing $\operatorname{maxcut}(G)$ is NP-hard.
+\end{fact}
+
+The proof is a reduction from the maximum independent set problem, which we
+omit; the NP-completeness of the decision version of Max-Cut is proved
+in~\cite{garey1976some}.
+
+\begin{remark}
+In contrast, the minimum of $|E(S, \bar S)|$ over all sets
+$\emptyset \ne S \subsetneq V$, the min-cut of $G$, can be computed in
+polynomial time. Replacing the minimum by a maximum changes the complexity of
+the problem.
+\end{remark}
+
+\subsection{A \texorpdfstring{$1/2$}{1/2}-approximation}
+
+We measure the quality of an algorithm for Max-Cut by its approximation ratio,
+a number at most $1$ since Max-Cut is a maximization problem.
+
+\begin{definition}\label{L04:def:approx-ratio}
+Let $\alpha \in [0, 1]$. A (possibly randomized) algorithm for Max-Cut is an
+\emph{$\alpha$-approximation algorithm}, or has \emph{approximation ratio}
+$\alpha$, if for every graph $G$ with at least one edge it outputs a set
+$S \subseteq V$ with
+\[
+  \E\left[\frac{|E(S, \bar S)|}{m}\right] \ge \alpha \cdot \operatorname{maxcut}(G),
+\]
+where the expectation is over the random choices of the algorithm.
+\end{definition}
+
+A ratio of $1/2$ is easy to achieve.
+
+\begin{lemma}\label{L04:lem:random-cut}
+Let $S$ be a uniformly random subset of $V$; equivalently, put each vertex
+$v \in V$ into $S$ with probability $1/2$, independently of the other
+vertices. Then
+\[
+  \E_S\left[\frac{|E(S, \bar S)|}{m}\right] = \frac12 .
+\]
+\added{In particular, $\operatorname{maxcut}(G) \ge 1/2$.} Since
+$\operatorname{maxcut}(G) \le 1$, outputting a uniformly random set $S$ is a
+$1/2$-approximation algorithm for Max-Cut.
+\end{lemma}
+
+\begin{proof}
+Fix an edge $\{u, v\} \in E$. It is cut when exactly one of its endpoints lies
+in $S$, so by independence
+\[
+  \Pr[\{u, v\} \text{ is cut}]
+  = \Pr[u \in S,\, v \notin S] + \Pr[u \notin S,\, v \in S]
+  = \tfrac14 + \tfrac14 = \tfrac12 .
+\]
+By linearity of expectation, $\E|E(S, \bar S)| = m/2$. \added{Some set $S$
+attains at least the expected value, which gives
+$\operatorname{maxcut}(G) \ge 1/2$.} Finally,
+$1/2 \ge \tfrac12 \operatorname{maxcut}(G)$.
+\end{proof}
+
+The analysis never looks at the optimal cut: it compares the output with the
+trivial upper bound $\operatorname{maxcut}(G) \le 1$, that is, with all $m$
+edges, which serves as a surrogate for the unknown optimum. To do better, we
+need better upper bounds on $\operatorname{maxcut}(G)$; relaxations will
+provide them.
+
+Randomness is not needed for the ratio $1/2$. The following local search
+algorithm is deterministic.
+
+\begin{algorithm}[Local search for Max-Cut]\label{L04:alg:local-search}
+\leavevmode
+\begin{enumerate}
+\item Start from an arbitrary set $S \subseteq V$.
+\item While there is a vertex $v$ such that moving $v$ to the other side of
+  the cut (from $S$ to $\bar S$, or from $\bar S$ to $S$) increases
+  $|E(S, \bar S)|$, move such a vertex.
+\item When there is no such vertex, return $S$.
+\end{enumerate}
+\end{algorithm}
+
+\begin{homework}\label{L04:hw:local-search}
+Show that \cref{L04:alg:local-search} stops after at most $m$ moves and
+returns a set $S$ with $|E(S, \bar S)| \ge m/2$. Hence it is a deterministic
+polynomial-time $1/2$-approximation algorithm for Max-Cut.
+\end{homework}
+
+\subsection{Quadratic and linear programs for Max-Cut}
+
+We now ask whether some polynomial-time algorithm for Max-Cut has
+approximation ratio larger than $1/2$. For Set Cover, linear programming
+relaxations helped (\cref{ch:L02}), so we first try them here. We start from
+an exact formulation of Max-Cut as a quadratic program:
+\begin{equation}\label{L04:eq:qp}
+\begin{aligned}
+  \text{maximize}\quad & \frac{1}{4m} \sum_{\{u, v\} \in E} (x_u - x_v)^2 \\
+  \text{subject to}\quad & x_u \in \{-1, 1\} \quad \text{for all } u \in V .
+\end{aligned}
+\end{equation}
+Every $x = (x_u)_{u \in V} \in \{\pm 1\}^V$ is the $\pm 1$ indicator vector of
+the set $S_x = \{u \in V : x_u = 1\}$. The term $(x_u - x_v)^2$ equals $4$ if
+the edge $\{u, v\}$ is cut by $(S_x, \bar S_x)$ and $0$ otherwise, so the
+objective of~\eqref{L04:eq:qp} is the value of the cut $(S_x, \bar S_x)$, and
+the optimum of~\eqref{L04:eq:qp} is $\operatorname{maxcut}(G)$. In particular,
+solving quadratic programs is NP-hard in general (\cref{L04:fact:np-hard}).
+The approach of the course is to relax such a program to one we can solve, and
+then round the solution.
+
+\paragraph{Linear programs.}
+A linear program must have a linear objective, so we linearize: we introduce a
+variable $y_{uv}$ for each edge $\{u, v\} \in E$, standing for
+$(x_u - x_v)^2/4$, and consider
+\begin{equation}\label{L04:eq:lp}
+  \mathrm{LP}(G) \coloneqq \max \Bigl\{ \frac1m \sum_{\{u, v\} \in E} y_{uv}
+  \;:\; y_{uv} \in [0, 1] \text{ for all } \{u, v\} \in E \Bigr\} .
+\end{equation}
+Every cut $(S, \bar S)$ gives a feasible solution, with $y_{uv} = 1$ for the
+cut edges and $y_{uv} = 0$ for the others, whose objective value is the value
+of the cut. Hence $\mathrm{LP}(G) \ge \operatorname{maxcut}(G)$. But the
+solution $y \equiv 1$ is feasible for every graph, so $\mathrm{LP}(G) = 1$
+always, and this relaxation is useless.
+
+We can add constraints that every cut satisfies. A cut cuts either none or
+exactly two of the three edges of a triangle:
+\begin{center}
+\begin{tikzpicture}[scale=0.9, every node/.style={font=\small}]
+  \draw (90:1) -- (210:1) -- (330:1) -- cycle;
+  \fill (90:1) circle (1.5pt) (210:1) circle (1.5pt) (330:1) circle (1.5pt);
+  \node at (90:1.3) {$u$};
+  \node at (210:1.3) {$v$};
+  \node at (330:1.3) {$w$};
+\end{tikzpicture}
+\end{center}
+So, for every triangle $\{u, v, w\}$ in $G$, we may add the constraint
+\begin{equation}\label{L04:eq:triangle}
+  y_{uv} + y_{vw} + y_{uw} \le 2 .
+\end{equation}
+More generally, we may add any linear constraint that is satisfied by the
+solutions $y$ coming from all cuts, and the program remains a relaxation.
+
+The triangle constraints do not help: if $G$ has no triangles, there are no
+constraints~\eqref{L04:eq:triangle}, the solution $y \equiv 1$ is still
+feasible, and the relaxation still has value $1$. To measure how far a
+relaxation can be from the truth, we use the following notion.
+
+\begin{definition}\label{L04:def:integrality-gap}
+Let $\mathrm{REL}(G)$ be the optimal value of a relaxation of Max-Cut, so that
+$\mathrm{REL}(G) \ge \operatorname{maxcut}(G)$ for every graph $G$. The
+\emph{integrality gap} of the relaxation on $G$ is
+$\operatorname{maxcut}(G)/\mathrm{REL}(G) \in (0, 1]$, and the integrality
+gap of the relaxation is the infimum of this ratio over all graphs with at
+least one edge.
+\end{definition}
+
+\added{An algorithm whose analysis compares its output with
+$\mathrm{REL}(G)$, as the analyses in this lecture do, cannot prove an
+approximation ratio larger than the integrality gap.}
+
+\begin{example}[The $5$-cycle]\label{L04:ex:c5}
+Let $G = C_5$ be the cycle on the vertices $1, 2, 3, 4, 5$, with edges
+$\{1,2\}, \{2,3\}, \{3,4\}, \{4,5\}, \{5,1\}$.
+\begin{center}
+\begin{tikzpicture}[scale=0.9, every node/.style={font=\small}]
+  \draw (90:1) -- (162:1) -- (234:1) -- (306:1) -- (18:1) -- cycle;
+  \fill (90:1) circle (1.5pt) (162:1) circle (1.5pt) (234:1) circle (1.5pt)
+    (306:1) circle (1.5pt) (18:1) circle (1.5pt);
+  \node at (90:1.3) {$1$};
+  \node at (162:1.3) {$2$};
+  \node at (234:1.3) {$3$};
+  \node at (306:1.3) {$4$};
+  \node at (18:1.3) {$5$};
+\end{tikzpicture}
+\end{center}
+The graph has no triangles, so $y_{12} = y_{23} = y_{34} = y_{45} = y_{51} = 1$
+is a feasible solution of the linear program with the triangle constraints,
+and its value is $1$. \added{On the other hand,
+$\operatorname{maxcut}(C_5) = 4/5$: every cut crosses a cycle an even number
+of times, so it cuts at most $4$ of the $5$ edges, and $S = \{1, 3\}$ cuts
+exactly the $4$ edges other than $\{4, 5\}$. Hence the integrality gap of the
+relaxation on $C_5$ is $4/5$.}
+\end{example}
+
+In fact, much more is true: no linear program of reasonable size beats the
+ratio $1/2$.
+
+\begin{fact}[Kothari, Meka, Raghavendra~{\cite{kothari2017approximating}}]\label{L04:fact:kmr}
+Beating the ratio $1/2$ for Max-Cut requires linear programming relaxations,
+even in the sense of extended formulations (which may use auxiliary
+variables), of size more than $2^{n^c}$ for some constant $c > 0$. Precisely,
+for every $\varepsilon > 0$ there is a constant $c > 0$ such that, for every
+sufficiently large $n$, every linear programming relaxation of Max-Cut on
+$n$-vertex graphs with at most $2^{n^c}$ constraints has integrality gap less
+than $1/2 + \varepsilon$ on some $n$-vertex graph.
+\end{fact}
+
+We state this without proof; see~\cite{kothari2017approximating} for the
+precise model of linear programming relaxations.
+
+\begin{remark}[Intuition]\label{L04:rem:local}
+For arbitrarily large degrees $d$, there are $d$-regular graphs $G_1$ and
+$G_2$ such that $G_1$ is bipartite, so that $\operatorname{maxcut}(G_1) = 1$, while
+$\operatorname{maxcut}(G_2)$ is close to $1/2$, which is the smallest possible
+value by \cref{L04:lem:random-cut}. Yet the neighborhood of every vertex looks
+exactly the same in both graphs: \added{if both have girth larger than
+$2r + 1$ (that is, no cycles of length at most $2r + 1$), then} in either
+graph the vertices at distance at most $r$ from any vertex induce a tree
+\added{isomorphic to the ball of radius $r$ around a vertex of the infinite
+$d$-regular tree. In this tree the center has $d$ neighbors and every other
+vertex at distance less than $r$ from the center has one parent and $d - 1$
+children.} \added{Such
+pairs exist: for $G_2$ one can take a non-bipartite Ramanujan graph of degree
+$d$ and large girth~\cite{lubotzky1988ramanujan}, whose adjacency eigenvalues
+other than $d$ lie in $[-2\sqrt{d-1}, 2\sqrt{d-1}]$. If $A$ is the
+adjacency matrix of $G_2$ and $x \in \{\pm 1\}^n$, the cut $(S_x, \bar S_x)$
+has value $\frac12 - \frac{x^{\top} A x}{2nd} \le
+\frac12 - \frac{\lmin(A)}{2d}$, so
+$\operatorname{maxcut}(G_2) \le \frac12 + \frac{\sqrt{d-1}}{d}$. For $G_1$
+one can take the bipartite double cover of $G_2$, which is $d$-regular,
+bipartite, and has girth at least that of $G_2$. Since
+$G_2$ has no triangles, the linear program~\eqref{L04:eq:lp} with the triangle
+constraints~\eqref{L04:eq:triangle} has value $1$ on $G_2$, so its integrality
+gap is at most $\frac12 + \frac{\sqrt{d-1}}{d}$ for each such $d$, and hence
+at most $1/2$.} Linear programs, and local algorithms in general, seem unable
+to distinguish such pairs of graphs.
+\end{remark}
+
+\subsection{A semidefinite relaxation}
+
+Since linear constraints on the variables $y_{uv}$ do not suffice, we look
+for nonlinear constraints that give more power. The starting point is to
+rewrite the objective of~\eqref{L04:eq:qp}. For $x \in \{\pm 1\}^V$ we have
+$x_u^2 = x_v^2 = 1$, so $(x_u - x_v)^2 = 2 - 2 x_u x_v$, and
+\begin{equation}\label{L04:eq:identity}
+  \frac{1}{4m} \sum_{\{u, v\} \in E} (x_u - x_v)^2
+  = \frac{1}{4m} \sum_{\{u, v\} \in E} (2 - 2 x_u x_v)
+  = \frac12 - \frac{1}{2m} \sum_{\{u, v\} \in E} x_u x_v .
+\end{equation}
+The right-hand side is a linear function of the products $x_u x_v$. Identify
+$V$ with $[n]$, and for $x \in \{\pm 1\}^n$ consider the $n \times n$ matrix
+$M = x x^{\top}$, with entries $M_{uv} = x_u x_v$. It has diagonal entries
+$M_{uu} = x_u^2 = 1$, and it is positive semidefinite, since
+$w^{\top} M w = \ip{x}{w}^2 \ge 0$ for every $w \in \R^n$. This suggests a new
+relaxation, in which a matrix $X$ takes the place of $x x^{\top}$:
+\[
+\begin{aligned}
+  \text{maximize}\quad & \frac12 - \frac{1}{2m} \sum_{\{u, v\} \in E} X_{uv} \\
+  \text{subject to}\quad & X_{uu} = 1 \quad \text{for all } u \in V
+    && \text{(linear constraints)}, \\
+  & X \succeq 0 && \text{(a nonlinear constraint)}.
+\end{aligned}
+\]
+It is a relaxation because we have dropped the constraint that $X$ has rank
+one. \added{Indeed, a positive semidefinite matrix of rank one has the form
+$X = w w^{\top}$ with $w \in \R^n$, and then $X_{uu} = w_u^2 = 1$ forces
+$w \in \{\pm 1\}^n$. So the feasible matrices of rank one are exactly the
+matrices $x x^{\top}$ with $x \in \{\pm 1\}^n$, on which the objective
+is~\eqref{L04:eq:identity}.}
+
+\subsection{Semidefinite programs}
+
+Semidefinite programs form a class of convex programs.
+
+\begin{definition}\label{L04:def:convex-program}
+Let $K \subseteq \R^N$ be a convex set and $c \in \R^N$. The \emph{convex
+program} with linear objective $c$ and feasible region $K$ is
+\[
+  \text{maximize } \sum_{i=1}^N c_i X_i \quad \text{subject to } X \in K .
+\]
+\end{definition}
+
+Convexity alone does not make an optimization problem easy: convex
+programming in general is NP-hard, and how the set $K$ is described matters.
+\added{For example, let $K_n \subseteq \R^{n \times n}$ be the convex hull of
+the matrices $x x^{\top}$ with $x \in \{\pm 1\}^n$. A linear function attains
+its maximum over this polytope at one of its vertices, which are among the
+matrices $x x^{\top}$, so by~\eqref{L04:eq:identity} the maximum of
+$\frac12 - \frac{1}{2m} \sum_{\{u, v\} \in E} X_{uv}$ over $X \in K_n$ equals
+$\operatorname{maxcut}(G)$. Linear optimization over $K_n$ is therefore as
+hard as Max-Cut.} Some convex programs, however, can be solved in polynomial
+time. Linear programs are an example: there $K$ is an intersection of
+half-spaces,
+\[
+  K = \{ X \in \R^N : \ip{a_i}{X} \le b_i \text{ for } 1 \le i \le k \}
+\]
+for some $a_1, \dots, a_k \in \R^N$ and $b \in \R^k$, and linear programs with
+rational data can be solved in polynomial time.
+
+\begin{definition}\label{L04:def:sdp}
+A symmetric matrix $X \in \R^{n \times n}$ is \emph{positive semidefinite},
+written $X \succeq 0$, if $w^{\top} X w \ge 0$ for every $w \in \R^n$. The
+\emph{Frobenius inner product} of $A, X \in \R^{n \times n}$ is
+\[
+  \ip{A}{X}_F \coloneqq \sum_{j, k = 1}^n A(j, k)\, X(j, k) .
+\]
+A \emph{semidefinite program} (SDP) in the $n \times n$ matrix variable $X$ is
+a convex program, with a linear objective $\ip{C}{X}_F$, whose feasible region
+is
+\[
+  K = \{ X \in \R^{n \times n} \text{ symmetric} : X \succeq 0 \text{ and }
+  \ip{A_i}{X}_F \le b_i \text{ for } 1 \le i \le k \}
+\]
+for some matrices $C, A_1, \dots, A_k \in \R^{n \times n}$ and $b \in \R^k$.
+\end{definition}
+
+The set $K$ is convex: for each $w$, the condition $w^{\top} X w \ge 0$ is a
+linear inequality in $X$, so $K$ is an intersection of half-spaces with the
+subspace of symmetric matrices. An equality constraint
+$\ip{A_i}{X}_F = b_i$, such as $X_{uu} = 1$, is the pair of inequalities
+$\ip{A_i}{X}_F \le b_i$ and $\ip{-A_i}{X}_F \le -b_i$.
+
+Semidefinite programs can be solved approximately, for instance by the
+ellipsoid method, which is the subject of \cref{ch:L25}.
+
+\paragraph{The semidefinite program for Max-Cut.}
+For a graph $G = (V, E)$ with $V = [n]$ and $m \ge 1$ edges, define
+\begin{equation}\label{L04:eq:sdp}
+  \mathrm{SDP}(G) \coloneqq \max \Bigl\{ \frac12 - \frac{1}{2m}
+  \sum_{\{u, v\} \in E} X_{uv} \;:\; X \in \R^{n \times n} \text{ symmetric},\
+  X_{uu} = 1 \text{ for all } u \in V,\ X \succeq 0 \Bigr\} .
+\end{equation}
+The objective can also be written as
+$\frac1m \sum_{\{u, v\} \in E} \frac{1 - X_{uv}}{2}$. The maximum is
+attained, because the feasible region contains the identity matrix, is
+closed, and is bounded, since every feasible $X$ has $|X_{uv}| \le 1$ for all
+$u, v$ (\cref{L04:lem:entries} below). We use the solvability of
+semidefinite programs only for~\eqref{L04:eq:sdp}, in the following form.
+
+\begin{fact}[{\cite[Chapter~6]{williamson2011design}}]\label{L04:fact:sdp-solve}
+For every graph $G$ with $m \ge 1$ edges and every $\delta > 0$, a feasible
+solution $X$ of~\eqref{L04:eq:sdp} whose objective value is at least
+$\mathrm{SDP}(G) - \delta$ can be computed in time polynomial in $n$ and
+$\log(1/\delta)$.
+\end{fact}
+
+\subsection{Rounding: the Goemans--Williamson theorem}
+
+We measure the rounding not only by its approximation ratio, but also by what
+it guarantees on graphs whose max-cut is large.
+
+\begin{definition}\label{L04:def:cs-approx}
+Let $c \in [0, 1]$ and let $s \le c$ be a real number. A (possibly
+randomized) algorithm for Max-Cut is a \emph{$(c, s)$-approximation
+algorithm} if on every graph $G$ with at least
+one edge and $\operatorname{maxcut}(G) \ge c$, it outputs a set
+$S \subseteq V$ with $\E\bigl[|E(S, \bar S)|/m\bigr] \ge s$.
+\end{definition}
+
+For $x \in \{\pm 1\}^n$ we write
+$\operatorname{cut}_G(x) \coloneqq \frac1m \sum_{\{u, v\} \in E}
+\frac{1 - x_u x_v}{2}$ for the value of the cut $(S_x, \bar S_x)$. The
+analysis below uses the constant
+\begin{equation}\label{L04:eq:alpha}
+  \alpha_{\mathrm{GW}} \coloneqq \min_{0 < \theta \le \pi}
+  \added{\frac{2 \theta}{\pi (1 - \cos \theta)}} .
+\end{equation}
+The minimum exists, because the function is continuous on $(0, \pi]$ and tends
+to $+\infty$ as $\theta \to 0$. Its value is found by calculus or a
+computer: the minimizer is \added{$\theta^* \approx 2.3311$}, at which
+$\added{\cos \theta^*} \approx -0.69$, and $\alpha_{\mathrm{GW}} \approx 0.87856$.
+In particular, $\alpha_{\mathrm{GW}} > 0.8785$.
+
+\begin{theorem}[Goemans--Williamson~{\cite{goemans1995improved}}]\label{L04:thm:gw}
+There is a randomized polynomial-time algorithm that takes as input a
+symmetric positive semidefinite matrix $X \in \R^{n \times n}$, $n \ge 2$, with
+$X_{ii} = 1$ for all $i$, and outputs a vector $x \in \{\pm 1\}^n$ such that
+for every pair $u, v \in [n]$ the following hold.
+\begin{enumerate}
+\item For every $\varepsilon \ge 0$: if
+  $\frac12 - \frac12 X_{uv} \ge 1 - \varepsilon$, then
+  $\E_x\bigl[\frac12 - \frac12 x_u x_v\bigr] \ge 1 - 2\sqrt{\varepsilon}$.
+  \added{In fact, $\E_x\bigl[\frac12 - \frac12 x_u x_v\bigr] \ge
+  1 - \sqrt{\varepsilon}$.}
+\item $\E_x\bigl[\frac12 - \frac12 x_u x_v\bigr] \ge \alpha_{\mathrm{GW}}
+  \bigl(\frac12 - \frac12 X_{uv}\bigr)$, where $\alpha_{\mathrm{GW}}$ is the
+  constant of~\eqref{L04:eq:alpha}.
+\end{enumerate}
+\end{theorem}
+
+The algorithm is \cref{L04:alg:hyperplane} below, and the proof of the
+theorem follows it. As is customary, we analyze it assuming exact real
+arithmetic and exact samples from the Gaussian distribution; we do not treat
+numerical precision.
+
+\begin{corollary}\label{L04:cor:gw}
+For every $\varepsilon \in (0, 1]$, there is a randomized polynomial-time
+$(1 - \varepsilon, 1 - 2\sqrt{\varepsilon})$-approximation algorithm for
+Max-Cut. Moreover, the approximation ratio of this algorithm is at least
+$0.878$.
+\end{corollary}
+
+\begin{proof}
+Let $G$ be a graph with $V = [n]$ and $m \ge 1$ edges, so that $n \ge 2$. The
+algorithm computes a feasible solution $X$ of~\eqref{L04:eq:sdp}
+\added{whose objective value is at least $\mathrm{SDP}(G) - \delta$, where
+$\delta = \min\{\varepsilon, 10^{-4}\}$, using \cref{L04:fact:sdp-solve}}.
+It then applies the algorithm of
+\cref{L04:thm:gw} to $X$ and outputs the resulting $x$, that is, the set
+$S_x$.
+
+First, $\mathrm{SDP}(G) \ge \operatorname{maxcut}(G)$, because the semidefinite
+program is a relaxation: if $x^* \in \{\pm 1\}^n$ is the indicator vector of a
+maximum cut, then $X = x^* (x^*)^{\top}$ is feasible and, by
+\eqref{L04:eq:identity}, its objective value is
+$\operatorname{cut}_G(x^*) = \operatorname{maxcut}(G)$.
+
+Now suppose that $\operatorname{maxcut}(G) \ge 1 - \varepsilon$. By linearity
+of expectation,
+\[
+  \E_x[\operatorname{cut}_G(x)] = \frac1m \sum_{\{u, v\} \in E}
+  \E_x\Bigl[\frac12 - \frac12 x_u x_v\Bigr],
+\]
+and the theorem bounds each term. \added{The hypothesis of the theorem holds
+only on average over the edges, not for each edge, so we apply it to each edge
+with its own parameter. For $e = \{u, v\} \in E$ let
+$\varepsilon_e \coloneqq 1 - \bigl(\frac12 - \frac12 X_{uv}\bigr) \in [0, 1]$.
+The bound $\E_x\bigl[\frac12 - \frac12 x_u x_v\bigr] \ge
+1 - \sqrt{\varepsilon_e}$ of \cref{L04:thm:gw}(1), applied with
+$\varepsilon = \varepsilon_e$, and the concavity of the square root give
+\begin{align*}
+  \E_x[\operatorname{cut}_G(x)]
+  &\ge 1 - \frac1m \sum_{e \in E} \sqrt{\varepsilon_e}
+   \ge 1 - \sqrt{\frac1m \sum_{e \in E} \varepsilon_e} \\
+  &\ge 1 - \sqrt{1 - (\mathrm{SDP}(G) - \delta)}
+   \ge 1 - \sqrt{\varepsilon + \delta}
+   \ge 1 - \sqrt{2 \varepsilon}
+   \ge 1 - 2\sqrt{\varepsilon} .
+\end{align*}
+Here we used that $\frac1m \sum_e \varepsilon_e$ is $1$ minus the objective
+value of $X$, and that
+$\mathrm{SDP}(G) \ge \operatorname{maxcut}(G) \ge 1 - \varepsilon$.}
+
+A similar argument gives the approximation ratio. \added{By
+\cref{L04:thm:gw}(2), averaged over the edges, then by
+$\mathrm{SDP}(G) \ge \operatorname{maxcut}(G)$ and by
+$\operatorname{maxcut}(G) \ge 1/2$ (\cref{L04:lem:random-cut}),
+\begin{align*}
+  \E_x[\operatorname{cut}_G(x)]
+  &\ge \alpha_{\mathrm{GW}} \bigl(\mathrm{SDP}(G) - \delta\bigr)
+   \ge \alpha_{\mathrm{GW}} \bigl(\operatorname{maxcut}(G) - 10^{-4}\bigr) \\
+  &\ge \alpha_{\mathrm{GW}} \bigl(1 - 2 \cdot 10^{-4}\bigr)
+     \operatorname{maxcut}(G)
+   \ge 0.878 \operatorname{maxcut}(G) ,
+\end{align*}
+since $\alpha_{\mathrm{GW}} (1 - 2 \cdot 10^{-4}) > 0.8783$.} Both steps run
+in polynomial time.
+\end{proof}
+
+\subsection{Basic facts}
+
+The proof of \cref{L04:thm:gw} uses a few basic facts about positive
+semidefinite matrices and Gaussian random vectors.
+
+\begin{lemma}[Cholesky factorization]\label{L04:lem:cholesky}
+For every positive semidefinite $X \in \R^{n \times n}$ there is a matrix
+$Z \in \R^{n \times n}$ with $X = Z Z^{\top}$.
+\end{lemma}
+
+\begin{proof}
+Since $X$ is symmetric, it has an eigenvalue decomposition
+$X = U \Lambda U^{\top}$, where $U$ is orthogonal and $\Lambda$ is diagonal.
+Since $X \succeq 0$, the diagonal entries of $\Lambda$, the eigenvalues of
+$X$, are nonnegative. Let $\Lambda^{1/2}$ be the diagonal matrix of their
+square roots, and set $Z = U \Lambda^{1/2}$. Then
+$Z Z^{\top} = U \Lambda^{1/2} \Lambda^{1/2} U^{\top} = U \Lambda U^{\top} = X$.
+\end{proof}
+
+\added{The factor $Z$ constructed in the proof is in general not triangular.
+The Cholesky factorization in the strict sense, with $Z$ lower triangular,
+also exists for every positive semidefinite $X$, but any factor serves
+below.} If $z_1, \dots, z_n \in \R^n$ are the rows of $Z$, then
+$X_{uv} = \ip{z_u}{z_v}$ for all $u, v$. In particular, if $X_{uu} = 1$ for
+all $u$, then the rows $z_u$ are unit vectors.
+
+\begin{definition}\label{L04:def:gaussian}
+The \emph{standard Gaussian distribution} on $\R$ is the distribution with
+probability density function
+$t \mapsto \frac{1}{\sqrt{2\pi}} e^{-t^2/2}$. A \emph{standard Gaussian vector}
+in $\R^n$ is a random vector $g = (g_1, \dots, g_n)$ whose coordinates are
+independent standard Gaussians.
+\end{definition}
+
+By independence, the density of a standard Gaussian vector is
+\[
+  p(x) = \prod_{i=1}^n \frac{1}{\sqrt{2\pi}} e^{-x_i^2/2}
+  = \frac{1}{(\sqrt{2\pi})^n} e^{-\sum_i x_i^2/2}
+  = \frac{1}{(\sqrt{2\pi})^n} e^{-\norm{x}_2^2/2} ,
+  \qquad x \in \R^n .
+\]
+
+\begin{proposition}[Rotation invariance]\label{L04:prop:rotation}
+Let $H \in \R^{n \times n}$ be orthogonal, that is,
+$H^{\top} H = H H^{\top} = I$, and let $g$ be a standard Gaussian vector in
+$\R^n$. Then $Hg$ has the same distribution as $g$.
+\end{proposition}
+
+\begin{proof}
+\added{The map $x \mapsto Hx$ is linear and invertible with
+$|\det H| = 1$ and inverse $H^{\top}$, so by the change of variables formula,
+$Hg$ has the density $y \mapsto p(H^{\top} y)$.} The $\ell_2$ norm is
+invariant under orthogonal maps, $\norm{H^{\top} y}_2 = \norm{y}_2$, so
+$p(H^{\top} y) = p(y)$ for all $y$, and $Hg$ has the same density as $g$.
+\end{proof}
+
+\begin{corollary}\label{L04:cor:circle}
+Let $g = (g_1, g_2)$ be a standard Gaussian vector in $\R^2$. Then the
+point $g/\norm{g}_2$ is uniformly distributed on the unit circle.
+Equivalently, writing $(g_1, g_2) = R (\cos \varphi, \sin \varphi)$ with
+$R > 0$ and $\varphi \in [0, 2\pi)$, the angle $\varphi$ is uniformly
+distributed on $[0, 2\pi)$.
+\end{corollary}
+
+\begin{proof}
+The vector $g$ is nonzero with probability $1$, so
+$P \coloneqq g/\norm{g}_2$ is defined with probability $1$. For any two unit
+vectors $a, b \in \R^2$ there is an orthogonal $H$ with $Ha = b$, namely the
+rotation taking $a$ to $b$. By \cref{L04:prop:rotation}, $Hg$ has the same
+distribution as $g$, so the distribution of $P$ is the same near $a$ as near
+$b$. \added{To make this precise, let $H$ be a rotation. Then $H^{\top} g$
+has the same distribution as $g$ and $\norm{H^{\top} g}_2 = \norm{g}_2$, so
+for every arc $A$ of the unit circle,
+\[
+  \Pr[P \in HA] = \Pr[H^{\top} P \in A] = \Pr[P \in A] .
+\]
+Since a rotation maps an arc onto any other arc of the same length, the
+probability that $P$ lies in an arc depends only on the length of the arc.
+A single point has probability $0$, because $P = a$ means that $g$ lies on a
+ray, a set of Lebesgue measure $0$. For every integer $k \ge 1$, the circle is
+the disjoint union of $k$ half-open arcs of length $2\pi/k$, so each of them
+has probability $1/k$, and an arc of length $2\pi j/k$ has probability $j/k$.
+By monotonicity, every arc of length $\ell$ has probability $\ell/(2\pi)$;
+that is, $P$ is uniform on the circle.}
+\end{proof}
+
+\begin{corollary}\label{L04:cor:2d}
+Let $n \ge 2$, let $z_1, z_2 \in \R^n$ be unit vectors with
+$\beta = \ip{z_1}{z_2}$, and let $g = (g_1, \dots, g_n)$ be a standard Gaussian
+vector in $\R^n$. Then $|\beta| \le 1$, and
+\[
+  \bigl(\ip{z_1}{g}, \ip{z_2}{g}\bigr) \quad \text{has the same distribution as}
+  \quad \bigl(g_1,\; \beta g_1 + \sqrt{1 - \beta^2}\, g_2\bigr) .
+\]
+\end{corollary}
+
+\begin{proof}
+By the Cauchy--Schwarz inequality, $|\beta| \le \norm{z_1}_2 \norm{z_2}_2 = 1$.
+There is an orthogonal matrix $H$ with
+\[
+  H z_1 = e_1 \quad \text{and} \quad H z_2 = \beta e_1 + \sqrt{1 - \beta^2}\, e_2 .
+\]
+Indeed, if $|\beta| < 1$, extend the orthonormal pair $z_1$,
+$w = (z_2 - \beta z_1)/\sqrt{1 - \beta^2}$ to an orthonormal basis
+$z_1, w, b_3, \dots, b_n$ of $\R^n$ and let $H$ have these vectors as its
+rows; if $|\beta| = 1$, then $z_2 = \beta z_1$, and any orthonormal basis
+starting with $z_1$ works. Now we use rotation invariance. Since
+$H^{\top} H = I$, we have $\ip{z_i}{g} = \ip{H z_i}{H g}$, and $Hg$ has the
+same distribution as $g$ by \cref{L04:prop:rotation}. Hence
+$(\ip{z_1}{g}, \ip{z_2}{g})$ has the same distribution as
+$(\ip{H z_1}{g}, \ip{H z_2}{g}) = (g_1, \beta g_1 + \sqrt{1 - \beta^2}\, g_2)$.
+\end{proof}
+
+\subsection{Proof of the Goemans--Williamson theorem}\label{L04:sec:proof}
+
+The algorithm of \cref{L04:thm:gw} rounds the vectors $z_u$ by a random
+hyperplane through the origin, with a Gaussian normal vector $g$. We use the
+convention $\sign(t) = 1$ for $t \ge 0$ and $\sign(t) = -1$ for $t < 0$; the
+value at $0$ does not matter, because $\ip{g}{z_u} = 0$ has probability $0$
+for a unit vector $z_u$.
+
+\begin{algorithm}[Random hyperplane rounding]\label{L04:alg:hyperplane}
+Input: a symmetric positive semidefinite $X \in \R^{n \times n}$ with
+$X_{uu} = 1$ for all $u \in [n]$.
+\begin{enumerate}
+\item Compute $Z \in \R^{n \times n}$ with $X = Z Z^{\top}$
+  (\cref{L04:lem:cholesky}), and let $z_1, \dots, z_n$ be its rows.
+\item Sample a standard Gaussian vector $g = (g_1, \dots, g_n)$.
+\item For each $u \in [n]$, set $x_u = \sign(\ip{g}{z_u})$.
+\end{enumerate}
+Output: $x = (x_1, \dots, x_n) \in \{\pm 1\}^n$.
+\end{algorithm}
+
+\paragraph{Analysis of the rounding.}
+Fix $u, v \in [n]$. Then $(x_u, x_v) = (\sign\ip{g}{z_u}, \sign\ip{g}{z_v})$,
+and we care about the random variable
+\[
+  \frac12 - \frac12 x_u x_v =
+  \begin{cases}
+    0 & \text{if } x_u = x_v, \\
+    1 & \text{if } x_u \ne x_v,
+  \end{cases}
+\]
+whose expectation is $\Pr[x_u \ne x_v]$. By \cref{L04:cor:2d}, the pair
+$(\ip{z_u}{g}, \ip{z_v}{g})$ is distributed as a centered Gaussian vector in
+$\R^2$ with covariance matrix
+$\begin{psmallmatrix} 1 & X_{uv} \\ X_{uv} & 1 \end{psmallmatrix}$. So it
+remains to answer an elementary question, the probability that two such
+correlated Gaussians have different signs; Sheppard's lemma answers it. First
+we check that the correlation $X_{uv}$ lies in $[-1, 1]$.
+
+\begin{lemma}\label{L04:lem:entries}
+If $X \in \R^{n \times n}$ is positive semidefinite and $X_{uu} = X_{vv} = 1$,
+then $|X_{uv}| \le 1$.
+\end{lemma}
+
+\begin{proof}
+Apply $w^{\top} X w \ge 0$ to $w = e_u + e_v$ and to $w = e_u - e_v$, and use
+$X_{vu} = X_{uv}$: this gives $2 + 2X_{uv} \ge 0$ and $2 - 2X_{uv} \ge 0$.
+Rearranging, $-1 \le X_{uv} \le 1$.
+\end{proof}
+
+\begin{lemma}[Sheppard's lemma~{\cite{sheppard1899application}}]\label{L04:lem:sheppard}
+Let $n \ge 2$, let $z_u, z_v \in \R^n$ be unit vectors, and write
+$\ip{z_u}{z_v} = X_{uv} = -1 + \eta$, where $\eta \in [0, 2]$. Let $g$ be a
+standard Gaussian vector in $\R^n$, and let $x_u = \sign\ip{g}{z_u}$ and
+$x_v = \sign\ip{g}{z_v}$. Then
+\begin{equation}\label{L04:eq:sheppard}
+  \Pr[x_u \ne x_v] = \frac{\arccos(X_{uv})}{\pi} ,
+\end{equation}
+and
+\[
+  \Pr[x_u \ne x_v] = 1 - \frac{\sqrt{2\eta}}{\pi} + O(\eta^{3/2})
+  \quad \text{as } \eta \to 0 .
+\]
+Moreover, $\Pr[x_u \ne x_v] \ge 1 - \added{\sqrt{\eta/2} \ge 1 -}
+2\sqrt{\eta}$ for every $\eta \in [0, 2]$.
+\end{lemma}
+
+\begin{proof}
+We reduce to two-dimensional geometry. Let $\theta_{uv} = \arccos(X_{uv})
+\in [0, \pi]$ be the angle between $z_u$ and $z_v$, so that
+$X_{uv} = \cos \theta_{uv}$ and $\sqrt{1 - X_{uv}^2} = \sin \theta_{uv}$. By
+\cref{L04:cor:2d},
+the pair $\bigl(\ip{z_u}{g}, \ip{z_v}{g}\bigr)$ has the same distribution as
+\[
+  \bigl(g_1,\; (-1 + \eta) g_1 + \sqrt{2\eta - \eta^2}\, g_2\bigr)
+  = \bigl(g_1,\; \cos\theta_{uv}\, g_1 + \sin\theta_{uv}\, g_2\bigr) ,
+\]
+since $1 - (1 - \eta)^2 = 2\eta - \eta^2$. Hence
+\[
+  \Pr[x_u \ne x_v]
+  = \Pr\bigl[\sign(g_1) \ne \sign\bigl((-1 + \eta) g_1
+     + \sqrt{2\eta - \eta^2}\, g_2\bigr)\bigr] .
+\]
+Write $(g_1, g_2) = R (\cos \varphi, \sin \varphi)$ with $R > 0$; by
+\cref{L04:cor:circle}, $\varphi$ is uniform on $[0, 2\pi)$. Then
+$g_1 = R \cos \varphi$ and
+$\cos\theta_{uv}\, g_1 + \sin\theta_{uv}\, g_2 = R \cos(\varphi - \theta_{uv})$,
+so the two signs are those of $\cos \varphi$ and $\cos(\varphi - \theta_{uv})$.
+In the plane, these are the signs of the inner products of the direction
+$(\cos \varphi, \sin \varphi)$ with $e_1$ and with
+$(\cos \theta_{uv}, \sin \theta_{uv})$, the images of $z_u$ and $z_v$; see
+\cref{L04:fig:hyperplane}. Apart from the finitely many angles at which one of
+the cosines vanishes, which have probability $0$, the signs differ exactly
+when $\varphi$ lies in one of the two arcs
+$(\frac{\pi}{2}, \frac{\pi}{2} + \theta_{uv})$ and
+$(\frac{3\pi}{2}, \frac{3\pi}{2} + \theta_{uv})$, taken modulo $2\pi$. Indeed,
+on the first arc $\cos \varphi < 0 < \cos(\varphi - \theta_{uv})$, on the
+second $\cos(\varphi - \theta_{uv}) < 0 < \cos \varphi$, and on the two
+remaining arcs both cosines have the same sign. The two arcs have total length
+$2\theta_{uv}$, so
+\[
+  \Pr[x_u \ne x_v] = \frac{2\theta_{uv}}{2\pi} = \frac{\theta_{uv}}{\pi}
+  = \frac{\arccos(X_{uv})}{\pi} .
+\]
+
+For the expansion, write $X_{uv} = -(1 - \eta)$. Then
+$\arccos(-(1 - \eta)) = \pi - \arccos(1 - \eta)$, and
+\[
+  \arccos(1 - \eta) = \sqrt{2\eta} + \frac{(2\eta)^{3/2}}{24} + O(\eta^2) .
+\]
+\added{To see this, let $\psi = \arcsin\sqrt{\eta/2} \in [0, \pi/2]$. Then
+$\cos(2\psi) = 1 - 2\sin^2 \psi = 1 - \eta$ and $2\psi \in [0, \pi]$, so
+\begin{equation}\label{L04:eq:arcsin}
+  \arccos(1 - \eta) = 2 \arcsin \sqrt{\eta/2}
+  \qquad \text{for } \eta \in [0, 2] ,
+\end{equation}
+and the expansion follows from
+$\arcsin t = t + t^3/6 + O(t^5)$ with $t = \sqrt{\eta/2}$.} Plugging in,
+\[
+  \Pr[x_u \ne x_v] = \frac{\pi - \arccos(1 - \eta)}{\pi}
+  = 1 - \frac{\sqrt{2\eta}}{\pi} + O(\eta^{3/2}) .
+\]
+
+\added{For the bound valid for every $\eta \in [0, 2]$, note that $\arcsin$ is
+convex on $[0, 1]$ (its second derivative $t/(1 - t^2)^{3/2}$ is nonnegative
+on $[0, 1)$), with $\arcsin 0 = 0$ and $\arcsin 1 = \pi/2$, so
+$\arcsin t \le \frac{\pi}{2} t$ for $t \in [0, 1]$. By~\eqref{L04:eq:arcsin},
+$\arccos(1 - \eta) \le \pi \sqrt{\eta/2}$, and therefore
+\[
+  \Pr[x_u \ne x_v] = 1 - \frac{\arccos(1 - \eta)}{\pi}
+  \ge 1 - \sqrt{\eta/2} \ge 1 - 2\sqrt{\eta} .\qedhere
+\]}
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.9, every node/.style={font=\small}]
+  \fill[gray!25] (0,0) -- (90:1) arc (90:140:1) -- cycle;
+  \fill[gray!25] (0,0) -- (270:1) arc (270:320:1) -- cycle;
+  \draw (0,0) circle (1);
+  \draw[dashed] (90:1.12) -- (270:1.12);
+  \draw[dashed] (140:1.12) -- (320:1.12);
+  \draw[-{Latex}] (0,0) -- (0:1) node[right] {$z_u$};
+  \draw[-{Latex}] (0,0) -- (50:1) node[above right] {$z_v$};
+  \draw (0:0.3) arc (0:50:0.3);
+  \node at (25:0.47) {$\theta_{uv}$};
+  \draw (90:0.3) arc (90:140:0.3);
+  \node at (115:0.5) {$\theta_{uv}$};
+  \draw[-{Latex}, thick] (0,0) -- (300:1) node[below right] {$g$};
+\end{tikzpicture}
+\caption{The plane spanned by $z_u$ and $z_v$, at angle $\theta_{uv}$. The
+dashed lines are the lines orthogonal to $z_u$ and to $z_v$. A direction $g$
+in one of the two shaded sectors, each of angle $\theta_{uv}$, has inner
+products of opposite signs with $z_u$ and $z_v$, so $x_u \ne x_v$; for a
+uniformly random direction this happens with probability
+$2\theta_{uv}/(2\pi)$.}
+\label{L04:fig:hyperplane}
+\end{figure}
+
+\begin{proof}[Proof of \cref{L04:thm:gw}]
+The algorithm is \cref{L04:alg:hyperplane}. Its first step takes polynomial
+time, and so do the others. Fix $u, v \in [n]$. The rows $z_u$ and $z_v$ are
+unit vectors with $\ip{z_u}{z_v} = X_{uv}$, so \cref{L04:lem:sheppard} applies
+with $\eta = 1 + X_{uv} \in [0, 2]$ (\cref{L04:lem:entries}), and
+$\E_x[\frac12 - \frac12 x_u x_v] = \Pr[x_u \ne x_v]$.
+
+(1) \added{The hypothesis $\frac12 - \frac12 X_{uv} \ge 1 - \varepsilon$
+means $\eta = 1 + X_{uv} \le 2\varepsilon$. By \cref{L04:lem:sheppard},
+\[
+  \Pr[x_u \ne x_v] \ge 1 - \sqrt{\eta/2} \ge 1 - \sqrt{\varepsilon}
+  \ge 1 - 2\sqrt{\varepsilon} .
+\]}
+
+(2) By~\eqref{L04:eq:sheppard}, $\Pr[x_u \ne x_v] = \theta_{uv}/\pi$, where
+$\theta_{uv} = \arccos(X_{uv}) \in [0, \pi]$ and
+$\frac12 - \frac12 X_{uv} = \frac{1 - \cos\theta_{uv}}{2}$. If
+$\theta_{uv} = 0$, both sides of the claimed inequality are $0$. Otherwise
+\[
+  \frac{\Pr[x_u \ne x_v]}{\frac12 - \frac12 X_{uv}}
+  = \added{\frac{2\theta_{uv}}{\pi (1 - \cos \theta_{uv})}}
+  \ge \alpha_{\mathrm{GW}}
+\]
+by the definition~\eqref{L04:eq:alpha} of $\alpha_{\mathrm{GW}}$. The worst
+case is an edge with $\added{X_{uv} = \cos\theta^*} \approx -0.69$.
+\end{proof}
+
+\subsection{Beyond the Goemans--Williamson algorithm}
+
+The Goemans--Williamson algorithm can be improved in some settings.
+\begin{enumerate}
+\item For graphs of bounded degree one can beat $0.878$: for every integer
+  $\Delta$ there is a constant $\varepsilon_\Delta > 0$ and a polynomial-time
+  algorithm with approximation ratio at least
+  $\alpha_{\mathrm{GW}} + \varepsilon_\Delta$ on graphs of maximum degree at
+  most $\Delta$~\cite{feige2002improved}.
+\item There is a rounding of the semidefinite program~\eqref{L04:eq:sdp} that
+  does better than the random hyperplane in some regimes of $c$, which gives a
+  better $(c, s)$-approximation curve~\cite{odonnell2008optimal}.
+\end{enumerate}
+The limitations of the Goemans--Williamson algorithm are the subject of
+\cref{ch:L05}. The Unique Games Conjecture is introduced in \cref{ch:L16};
+assuming it, no polynomial-time algorithm has approximation ratio
+$\alpha_{\mathrm{GW}} + \varepsilon$ for any constant $\varepsilon > 0$, unless
+P${}={}$NP~\cite{khot2007optimal,mossel2010noise}. In this sense the
+Goemans--Williamson algorithm is optimal.

@@ -1,0 +1,593 @@
+\section{Sparsest Cut: Region Growing and the Leighton--Rao LP}\label{ch:L06}
+\chaptersource{Lecture of September 13, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+After set cover and max-coverage (\cref{ch:L01,ch:L02,ch:L03}) and Max-Cut
+(\cref{ch:L04,ch:L05}), we turn to a third problem, the sparsest cut
+problem: find a cut of a graph that separates little capacity relative to
+the sizes of its two sides. It is NP-hard, and this lecture and \cref{ch:L07,ch:L08}
+approach it with linear programs, metric embeddings and eigenvalues. Here we
+introduce the linear programming relaxation of Leighton and
+Rao~\cite{leighton1999multicommodity}, whose variables form a metric on the
+vertices, and round it to a cut within a factor $O(\log n)$ of the optimum.
+The rounding rests on region growing, a technique for cutting a metric into
+pieces of small diameter while cutting little capacity, which Chapter~8 of
+\cite{williamson2011design} treats in detail. Finally, constant degree
+expander graphs show that the integrality gap of this relaxation is
+$\Omega(\log n)$, so the rounding is optimal up to the constant.
+
+Throughout the lecture, $G = (V, E)$ is an undirected graph with
+$n = \abs{V} \ge 2$ vertices, and each edge $e = \{i, j\} \in E$ has a
+capacity $c_e = c_{ij} \ge 0$. For $S \subseteq V$ we write
+$\bar S = V \setminus S$ and $E(S, \bar S)$ for the set of edges with exactly
+one endpoint in $S$, and we set
+\[
+  \operatorname{cap}(S, \bar S) \coloneqq \sum_{e \in E(S, \bar S)} c_e .
+\]
+
+\subsection{The sparsest cut problem}
+
+A minimum cut of $G$ may separate a single vertex of small degree from the
+rest of the graph and so tell us little about the structure of $G$. To find
+a bottleneck of the graph, we instead normalize the capacity of a cut by the
+sizes of its sides, as in \cref{L06:fig:cuts}.
+
+\begin{definition}\label{L06:def:sparsity}
+Let $\emptyset \ne S \subsetneq V$. The \emph{edge expansion} of the cut
+$(S, \bar S)$ is $\operatorname{cap}(S, \bar S) / \min\{\abs{S}, \abs{\bar S}\}$, and
+its \emph{sparsity} is
+\[
+  \Phi(S) \coloneqq \frac{\operatorname{cap}(S, \bar S)}{\abs{S} \cdot \abs{\bar S}} .
+\]
+The \emph{sparsity} of $G$ is $\Phi(G) \coloneqq \min_{\emptyset \ne S \subsetneq V} \Phi(S)$,
+and the \emph{(uniform) sparsest cut problem} asks for a cut $S$ with
+$\Phi(S) = \Phi(G)$.
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    v/.style={circle, fill, inner sep=1.3pt}]
+  \foreach \a/\r [count=\i] in {90/0.75, 162/0.75, 234/0.75, 306/0.75, 18/0.75} {
+    \node[v] (L\i) at ($(0,0)+(\a:\r)$) {};
+  }
+  \foreach \i/\j in {1/2,1/3,1/4,1/5,2/3,2/4,2/5,3/4,3/5,4/5} \draw (L\i) -- (L\j);
+  \foreach \a/\r [count=\i] in {90/0.75, 162/0.75, 234/0.75, 306/0.75, 18/0.75} {
+    \node[v] (R\i) at ($(4,0)+(\a:\r)$) {};
+  }
+  \foreach \i/\j in {1/2,1/3,1/4,1/5,2/3,2/4,2/5,3/4,3/5,4/5} \draw (R\i) -- (R\j);
+  \draw (L5) -- (R2);
+  \draw (L4) -- (R3);
+  \node[v] (P) at (-1.9, 0.0) {};
+  \draw (P) -- (L2);
+  \draw[dashed, thick] (2.0, -1.2) -- (2.0, 1.2);
+  \node[above] at (2.0, 1.2) {sparsest cut};
+  \draw[dashed, thick] (-1.4, -0.75) -- (-1.4, 0.75);
+  \node[below] at (-1.4, -0.8) {minimum cut};
+\end{tikzpicture}
+\caption{A graph with unit capacities. The minimum cut separates the
+pendant vertex, and the sparsest cut separates the two dense clusters.
+\protect\added{Here the minimum cut has one edge and sparsity $1/10$; the
+sparsest cut has two edges, sides of sizes $6$ and $5$, and sparsity
+$2/30$.}}
+\label{L06:fig:cuts}
+\end{figure}
+
+The two measures in \cref{L06:def:sparsity} agree up to a factor of two
+once the edge expansion is scaled by $1/n$, so the sparsity of $G$ captures
+its edge expansion to within a constant factor.
+
+\begin{proposition}\label{L06:prop:sparsity-expansion}
+For every $\emptyset \ne S \subsetneq V$,
+\[
+  \added{\frac{1}{n}} \cdot (\text{edge expansion of } S)
+  \le \Phi(S) \le
+  \added{\frac{2}{n}} \cdot (\text{edge expansion of } S) .
+\]
+\end{proposition}
+
+\begin{proof}
+By symmetry we may assume $\abs{S} \le \abs{\bar S}$. Then
+$\abs{S} \cdot \abs{\bar S} = \abs{S} \cdot (n - \abs{S})$, and
+$n/2 \le n - \abs{S} \le n$. Dividing $\operatorname{cap}(S, \bar S)$ by
+$\abs{S} \cdot (n - \abs{S})$ instead of by $\abs{S}$ therefore multiplies
+it by a factor between $1/n$ and $2/n$.
+\end{proof}
+
+Computing $\Phi(G)$ is NP-hard~\cite{matula1990sparsest}, so we look for
+approximation algorithms. Leighton and
+Rao~\cite{leighton1999multicommodity} gave an $O(\log n)$-approximation
+based on a linear program, and showed that the integrality gap of their
+linear program is $\Omega(\log n)$; both results are proved in this
+lecture. Arora, Rao and Vazirani~\cite{arora2009expander} improved the
+approximation ratio to $O(\sqrt{\log n})$ using a semidefinite program
+(\cref{ch:L10,ch:L11}). Naor and Young~\cite{naor2018vertical} showed that
+\added{for the generalization of the problem with demands
+(\cref{ch:L07}), the corresponding semidefinite relaxation} has integrality
+gap $\Omega(\sqrt{\log n})$.
+
+\subsection{The Leighton--Rao linear program}
+
+As for Max-Cut, we give each pair of vertices a length that should record
+whether the pair is separated. In the ideal setting $y_{ij} \in \{0, 1\}$,
+with $y_{ij} = 1$ exactly when $i$ and $j$ lie on different sides of the
+cut. These lengths satisfy the triangle inequality: if $y_{ij} = 1$, then
+$y_{ik} = 1$ or $y_{kj} = 1$ for every $k$. The relaxation keeps the
+triangle inequality and drops integrality.
+
+\begin{definition}\label{L06:def:metric}
+A \emph{metric} on $V$ is a function $y \colon V \times V \to \R_{\ge 0}$
+with $y_{ii} = 0$, $y_{ij} = y_{ji}$ and $y_{ij} \le y_{ik} + y_{kj}$ for
+all $i, j, k \in V$. Distinct points may be at distance $0$ (such functions
+are also called semimetrics). We identify a metric with the vector
+$(y_{ij})_{i < j}$ of its values on unordered pairs. For $S \subseteq V$,
+the \emph{cut metric} $\delta_S$ is the metric with $\delta_S(i, j) = 1$ if
+exactly one of $i, j$ lies in $S$, and $\delta_S(i, j) = 0$ otherwise.
+\end{definition}
+
+For a metric $y$ that is not identically zero, consider the ratio
+\begin{equation}\label{L06:eq:ratio}
+  \frac{\sum_{\{i, j\} \in E} c_{ij} y_{ij}}{\sum_{i < j} y_{ij}} .
+\end{equation}
+For the cut metric $y = \delta_S$ with $\emptyset \ne S \subsetneq V$, the
+numerator is $\operatorname{cap}(S, \bar S)$ and the denominator is
+$\abs{S} \cdot \abs{\bar S}$, so \eqref{L06:eq:ratio} equals $\Phi(S)$.
+
+\begin{lemma}\label{L06:lem:integral}
+The minimum of \eqref{L06:eq:ratio} over all metrics $y$ with values in
+$\{0, 1\}$ that are not identically zero equals $\Phi(G)$.
+\end{lemma}
+
+\begin{proof}
+The cut metrics show that the minimum is at most $\Phi(G)$.
+\added{Conversely, let $y$ be a $\{0, 1\}$-valued metric that is not
+identically zero. Relate $i$ to $j$ when $y_{ij} = 0$. This is an
+equivalence relation on $V$: it is reflexive and symmetric, and it is
+transitive because
+$y_{ij} \le y_{ik} + y_{kj} = 0$ whenever $y_{ik} = y_{kj} = 0$. Let
+$P_1, \dots, P_k$ be its classes; then $k \ge 2$, and $y_{ij} = 1$ exactly
+when $i$ and $j$ lie in different classes. A pair in different classes
+$P_a$ and $P_b$ is separated by exactly two of the cuts
+$(P_1, \bar P_1), \dots, (P_k, \bar P_k)$, namely by the $a$-th and the
+$b$-th, and a pair inside one class is separated by none of them. Hence
+$y = \frac12 \sum_{a=1}^{k} \delta_{P_a}$, and
+\[
+  \frac{\sum_{\{i, j\} \in E} c_{ij} y_{ij}}{\sum_{i < j} y_{ij}}
+  = \frac{\sum_{a=1}^k \operatorname{cap}(P_a, \bar P_a)}{\sum_{a=1}^k \abs{P_a} \cdot \abs{\bar P_a}}
+  \ge \min_{1 \le a \le k} \Phi(P_a) \ge \Phi(G) ,
+\]
+because a ratio of two sums of nonnegative terms, with positive
+denominators, is at least the smallest of the termwise ratios.}
+\end{proof}
+
+Minimizing \eqref{L06:eq:ratio} over all metrics is therefore a relaxation
+of the sparsest cut problem. Its objective is a ratio, but such objectives
+are easy to handle over cones. A set $K \subseteq \R^N$ is a \emph{cone} if
+$\lambda x \in K$ for all $x \in K$ and $\lambda \ge 0$. The metrics on $V$
+form a cone.
+
+\begin{lemma}\label{L06:lem:ratio}
+Let $K \subseteq \R^N$ be a cone and $a, b \in \R^N$. Then
+\[
+  \inf \Bigl\{ \frac{a^{\top} x}{b^{\top} x} : x \in K,\ b^{\top} x > 0 \Bigr\}
+  = \inf \bigl\{ a^{\top} x : x \in K,\ b^{\top} x = 1 \bigr\} ,
+\]
+and $x \mapsto x / b^{\top} x$ maps feasible points of the left side to
+feasible points of the right side with the same objective value.
+\end{lemma}
+
+\begin{proof}
+If $x \in K$ and $b^{\top} x > 0$, then $x' = x / b^{\top} x$ lies in $K$,
+satisfies $b^{\top} x' = 1$, and has $a^{\top} x' = a^{\top} x / b^{\top} x$.
+Conversely, every $x \in K$ with $b^{\top} x = 1$ is feasible on the left
+with the same value.
+\end{proof}
+
+In our setting $b = (1, \dots, 1) \ge 0$ and metrics are nonnegative, so the
+only metric excluded on the left is $y = 0$. By \cref{L06:lem:ratio}, the
+relaxation is the linear program
+\begin{equation}\label{L06:eq:lp}
+\begin{aligned}
+  \mathrm{LP}(G) = \min\ & \sum_{\{i, j\} \in E} c_{ij} y_{ij} \\
+  \text{s.t. }\ & \sum_{i < j} y_{ij} = 1 , \\
+  & y_{ij} \le y_{ik} + y_{kj} \quad \text{for all distinct } i, j, k \in V , \\
+  & y_{ij} \ge 0 \quad \text{for all } i < j ,
+\end{aligned}
+\end{equation}
+called the \emph{metric relaxation} or the \emph{Leighton--Rao linear
+program}. It has $\binom{n}{2}$ variables and $O(n^3)$ constraints, so it
+can be solved in polynomial time, and by \cref{L06:lem:integral,L06:lem:ratio}
+we have $\mathrm{LP}(G) \le \Phi(G)$. For a feasible solution $y$ of
+\eqref{L06:eq:lp}, the average of $y_{ij}$ over the $\binom{n}{2}$ pairs is
+$1/\binom{n}{2}$.
+
+The two main results of the lecture show that this relaxation is off by a
+factor $\Theta(\log n)$ in the worst case.
+
+\begin{theorem}[Leighton and Rao~{\cite{leighton1999multicommodity}}]\label{L06:thm:rounding}
+Given a feasible solution $y$ of \eqref{L06:eq:lp} with value
+$W = \sum_{\{i, j\} \in E} c_{ij} y_{ij}$, \cref{L06:alg:lr} below finds,
+in polynomial time, a cut $\emptyset \ne S \subsetneq V$ with
+\[
+  \Phi(S) \le \added{72 \lceil \log_2 (n+1) \rceil} \cdot W = O(\log n) \cdot W .
+\]
+Applied to an optimal $y$, it is an $O(\log n)$-approximation algorithm for
+the sparsest cut problem.
+\end{theorem}
+
+\begin{theorem}[Leighton and Rao~{\cite{leighton1999multicommodity}}]\label{L06:thm:gap}
+There are an absolute constant $c > 0$ and, for infinitely many $n$,
+graphs $G$ on $n$ vertices with unit capacities such that
+$\Phi(G) \ge c \log n \cdot \mathrm{LP}(G)$.
+\end{theorem}
+
+\subsection{The rounding algorithm}
+
+Fix a feasible solution $y$ of \eqref{L06:eq:lp} with value $W$. The
+algorithm first cuts $V$ into pieces of small diameter, chosen smaller than
+the average distance $1/\binom{n}{2}$. If all pieces are small, they can be
+grouped into a balanced cut. If one piece is large, then many vertices are
+close together, and a cut by distance from that piece is good.
+
+\begin{algorithm}[Rounding the metric relaxation]\label{L06:alg:lr}
+Let $R = 1/(4n^2)$.
+\begin{enumerate}
+  \item Compute the low-diameter decomposition of \cref{L06:lem:ldd} with
+    radius $R$: a partition of $V$ into pieces of diameter at most $2R$,
+    such that the edges between different pieces have total capacity at
+    most $4 k W / R$, where $k = \lceil \log_2(n + 1) \rceil$.
+  \item If every piece has at most $n/3$ vertices, let $L = \emptyset$ and
+    add whole pieces to $L$, one at a time, until $\abs{L} \ge n/3$. Output
+    $L$.
+  \item Otherwise, let $D$ be a piece with more than $n/3$ vertices, the
+    \emph{dense} piece. For $v \in V$ let $d_v = \min_{u \in D} y_{uv}$ be
+    the distance from $v$ to $D$, order the vertices as $v_1, \dots, v_n$
+    with $d_{v_1} \le \dots \le d_{v_n}$, and let
+    $S_i = \{v_1, \dots, v_i\}$. Output the set $S_i$, $1 \le i \le n - 1$,
+    of smallest sparsity.
+\end{enumerate}
+\end{algorithm}
+
+Two facts remain to be shown: that every metric admits the decomposition of
+step~1 (\cref{L06:lem:ldd}), and that the dense case of step~3 is easy
+(\cref{L06:lem:dense}). We first derive the theorem from them.
+
+\begin{proof}[Proof of \cref{L06:thm:rounding}]
+Let $k = \lceil \log_2(n + 1) \rceil$.
+
+\emph{Case 1: every piece has at most $n/3$ vertices.} Before the last
+piece was added, $L$ had fewer than $n/3$ vertices, and the last piece has
+at most $n/3$, so $n/3 \le \abs{L} < 2n/3$. The function
+$t \mapsto t(n - t)$ is concave, so on $[n/3, 2n/3]$ it is smallest at the
+endpoints, and $\abs{L} \cdot \abs{\bar L} \ge (n/3)(2n/3) = 2n^2/9$.
+Every edge of $E(L, \bar L)$ joins two different pieces, so
+$\operatorname{cap}(L, \bar L) \le 4 k W / R = 16 k n^2 W$. Hence
+\[
+  \Phi(L) \le \frac{16 k n^2 W}{2 n^2 / 9} = 72 k W .
+\]
+
+\emph{Case 2: some piece $D$ has more than $n/3$ vertices.} The piece has
+diameter at most $2R$, so \cref{L06:lem:dense} applies and the output has
+sparsity at most $12 W \le 72 k W$.
+
+Both steps run in polynomial time by \cref{L06:lem:ldd} and because step~3
+compares $n - 1$ cuts.
+\end{proof}
+
+\subsection{Low-diameter decomposition by region growing}
+
+There are many ways to cut a metric into pieces of small diameter. We use a
+region growing argument. Throughout this subsection, $y$ is any metric on
+$V$ (not necessarily normalized), $W = \sum_{\{i, j\} \in E} c_{ij} y_{ij}$,
+and $R > 0$.
+
+Think of each edge $\{i, j\}$ as a pipe with cross-section $c_{ij}$ and
+length $y_{ij}$, so that its volume is $c_{ij} y_{ij}$ and the total volume
+of the graph is $W$. We grow a ball around a vertex $v$ and stop at a radius
+where the capacity crossing the boundary of the ball is small compared to
+the volume inside the ball. The cut capacity is then charged to the volume
+removed with the ball.
+
+The algorithm repeatedly removes a ball from the set $U \subseteq V$ of
+vertices that are not yet in a piece. Let $E(U)$ be the set of edges with
+both endpoints in $U$. For $v \in U$ and $r \ge 0$, let
+$B_U(v, r) = \{u \in U : y_{vu} \le r\}$, let $\operatorname{cap}_U(v, r)$ be the total
+capacity of the edges of $E(U)$ with exactly one endpoint in $B_U(v, r)$,
+and define the \emph{volume}
+\[
+  \vol_U(v, r) \coloneqq \frac{W}{n}
+  + \sum_{\substack{\{i, j\} \in E(U) \\ i, j \in B_U(v, r)}} c_{ij} y_{ij}
+  + \sum_{\substack{\{i, j\} \in E(U) \\ i \in B_U(v, r),\ j \notin B_U(v, r)}} c_{ij} (r - y_{vi}) .
+\]
+The first term is an imaginary volume placed at $v$, which makes the volume
+positive from the start. The second counts the edges inside the ball, and
+the third counts the part of each boundary edge that lies within distance
+$r$ of $v$. \Cref{L06:fig:region} shows the layers used below.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    v/.style={circle, fill, inner sep=1.2pt}]
+  \fill[gray!20, even odd rule] (0,0) circle (1.8) (0,0) circle (1.2);
+  \foreach \r in {0.6, 1.2, 1.8, 2.4} \draw (0,0) circle (\r);
+  \draw[dashed, thick] (0,0) circle (1.5);
+  \node[v, label={[label distance=0pt]below left:$v$}] (v) at (0,0) {};
+  \node[v] (a) at (40:0.45) {};
+  \node[v] (b) at (150:0.9) {};
+  \node[v] (c) at (100:1.35) {};
+  \node[v] (d) at (200:1.65) {};
+  \node[v] (e) at (60:2.1) {};
+  \node[v] (f) at (250:2.1) {};
+  \draw (v) -- (a) (v) -- (b) (b) -- (c) (b) -- (d) (a) -- (e) (c) -- (e) (d) -- (f);
+  \draw[->] (0,-2.9) -- (3.0,-2.9) node[right] {radius};
+  \foreach \r/\l in {0/0, 0.6/\delta, 1.2/2\delta, 1.8/3\delta, 2.4/R} {
+    \draw (\r, -2.97) -- (\r, -2.83);
+    \node[below] at (\r, -2.95) {$\l$};
+  }
+  \draw[dashed, thick] (1.5, -3.0) -- (1.5, -2.65);
+  \node[above] at (1.5, -2.7) {$r$};
+  \node[right] at (2.7, 1.2) {annulus $[2\delta, 3\delta]$ (shaded):};
+  \node[right] at (2.7, 0.75) {volume at most doubles,};
+  \node[right] at (2.7, 0.3) {cut at radius $r$ (dashed)};
+\end{tikzpicture}
+\caption{Region growing around $v$ with $k = 4$ layers of width
+$\delta = R/k$. If the volume within radius $3\delta$ is at most twice the
+volume within radius $2\delta$, the algorithm cuts at the cheapest radius
+$r \in [2\delta, 3\delta]$.}
+\label{L06:fig:region}
+\end{figure}
+
+\begin{lemma}\label{L06:lem:volume}
+Fix $U \subseteq V$ and $v \in U$. The function $r \mapsto \vol_U(v, r)$ is
+nondecreasing, and for all $0 \le a < b$,
+\[
+  \int_a^b \operatorname{cap}_U(v, r) \, dr \le \vol_U(v, b) - \vol_U(v, a) .
+\]
+\end{lemma}
+
+\begin{proof}
+Consider one edge $e = \{i, j\} \in E(U)$, with $y_{vi} \le y_{vj}$. Its
+contribution to $\vol_U(v, r)$ is $0$ for $r < y_{vi}$, it is
+$c_e (r - y_{vi})$ for $y_{vi} \le r < y_{vj}$, and it is $c_e y_{ij}$ for
+$r \ge y_{vj}$. \added{By the triangle inequality,
+$y_{vj} - y_{vi} \le y_{ij}$, so at $r = y_{vj}$ the contribution jumps up
+from $c_e (y_{vj} - y_{vi})$ to $c_e y_{ij}$, or stays the same; with a
+general metric it may jump, because the edge need not lie on a shortest path
+from $v$.} Hence each contribution is nondecreasing in $r$, and so is the
+volume. The edge $e$ is counted in $\operatorname{cap}_U(v, r)$ exactly when
+$y_{vi} \le r < y_{vj}$, and on that interval its contribution grows at rate
+$c_e$. Therefore the increase of its contribution between $a$ and $b$ is at
+least $c_e$ times the length of $[a, b] \cap [y_{vi}, y_{vj})$, which is the
+integral of its term in $\operatorname{cap}_U(v, r)$ over $[a, b]$. Summing over the
+edges proves the inequality.
+\end{proof}
+
+\begin{lemma}[Low-diameter decomposition]\label{L06:lem:ldd}
+Let \added{$k = \lceil \log_2 (n + 1) \rceil$}. There is a polynomial-time
+algorithm that partitions $V$ into pieces $P_1, \dots, P_s$ with centers
+$v_t \in P_t$ such that $y_{v_t u} \le R$ for all $u \in P_t$, so that all
+distances inside a piece are at most $2R$, and such that the edges between
+different pieces have total capacity at most $4 k W / R$.
+\end{lemma}
+
+\begin{proof}
+Let $\delta = R/k$. Start with $U = V$. While $U \ne \emptyset$, pick any
+$v \in U$ and write $V_i = \vol_U(v, i\delta)$ for $0 \le i \le k$.
+
+\emph{There is a layer $i \in \{0, \dots, k - 1\}$ with
+$V_{i+1} \le 2 V_i$.} Otherwise the volume more than doubles $k$ times, so
+$V_k > 2^k V_0 \ge 2^k W / n$. \added{Since $2^k \ge n + 1$, this gives
+$V_k > W + W/n$.} But $V_k$ is at most the imaginary volume $W/n$ plus the
+total volume $\sum_{e \in E(U)} c_e y_e \le W$, a contradiction.
+
+Fix such an $i$, let $a = i\delta$ and $b = (i+1)\delta$, and choose
+$r \in [a, b]$ that minimizes $\operatorname{cap}_U(v, r)$. The function
+$r \mapsto \operatorname{cap}_U(v, r)$ changes only at the values $y_{vu}$,
+$u \in U$, so the minimum is attained at $a$ or at one of these values in
+$(a, b]$. The cheapest level cut costs no more than a level cut at a
+uniformly random radius in $[a, b]$, so by \cref{L06:lem:volume}
+\[
+  \operatorname{cap}_U(v, r)
+  \le \frac{1}{\delta} \int_a^b \operatorname{cap}_U(v, \rho) \, d\rho
+  \mathrel{\added{\le}} \frac{V_{i+1} - V_i}{R / k}
+  \le \frac{V_{i+1}}{R} \, k
+  \le \frac{2 V_i}{R} \, k
+  \le \frac{2k}{R} \vol_U(v, r) ,
+\]
+where the last step uses $r \ge a$ and the monotonicity of the volume.
+Make $P = B_U(v, r)$ a piece with center $v$, and remove it from $U$. Every
+$u \in P$ has $y_{vu} \le r \le R$.
+
+\emph{Charging.} When $P$ is removed, we pay $\operatorname{cap}_U(v, r)$, and we charge
+this cost to the volume $\vol_U(v, r)$ cut away with $P$, at a rate of at
+most $2k/R$ per unit of volume. Apart from the imaginary $W/n$, the volume
+$\vol_U(v, r)$ consists of the full or partial volumes of edges of $E(U)$
+with at least one endpoint in $P$, and these edges are not in
+$E(U \setminus P)$. So the real volumes charged at different steps come from
+disjoint sets of edges, and their total is at most $W$. Each step removes at
+least its center, so there are at most $n$ steps, and the imaginary volumes
+total at most $n \cdot W/n = W$.
+
+An edge between two different pieces has both endpoints in $U$ at the step
+that removes the first of them, and it is counted in $\operatorname{cap}_U(v, r)$ at that
+step. Hence the edges between pieces have total capacity at most
+\[
+  \frac{2k}{R} \cdot (\text{total volume cut away})
+  \le \frac{2k}{R} \Bigl( W + n \cdot \frac{W}{n} \Bigr)
+  = \frac{4 k W}{R} . \qedhere
+\]
+\end{proof}
+
+\begin{remark}\label{L06:rem:region-growing}
+Randomized versions of this decomposition are due to
+Bartal~\cite{bartal1996probabilistic}, C\u{a}linescu, Karloff and
+Rabani~\cite{calinescu2005approximation}, and Miller, Peng and
+Xu~\cite{miller2013parallel}. The deterministic version above is
+\emph{local}: it cuts, and charges the cut to the volume removed. This
+technique, called \emph{region growing}, is used widely in approximation
+algorithms and in distributed computing, where low-diameter decompositions
+go back to Awerbuch and Peleg~\cite{awerbuch1990sparse} and to Linial and
+Saks~\cite{linial1993low}.
+\end{remark}
+
+\subsection{The dense case}
+
+It remains to handle step~3 of \cref{L06:alg:lr}, in which many vertices are
+close together.
+
+\begin{lemma}\label{L06:lem:dense}
+Let $y$ be a feasible solution of \eqref{L06:eq:lp} with value $W$, let
+$R = 1/(4n^2)$, and let $D \subseteq V$ satisfy $\abs{D} \ge n/3$ and
+$y_{uw} \le 2R$ for all $u, w \in D$. With $d_v$ and $S_1, \dots, S_{n-1}$
+as in step~3 of \cref{L06:alg:lr},
+\[
+  \mathrm{ALG} \coloneqq \min_{1 \le i \le n-1} \Phi(S_i) \le 12 W .
+\]
+\end{lemma}
+
+\begin{proof}
+\emph{The vertices are far from $D$ on average.} For $i \in V$ let $u_i$ be
+a vertex of $D$ with $y_{i u_i} = d_i$. By the triangle inequality and the
+small diameter of $D$,
+$y_{ij} \le y_{i u_i} + y_{u_i u_j} + y_{u_j j} \le d_i + d_j + 2R$ for all
+$i, j \in V$. Hence
+\[
+  1 = \sum_{i < j} y_{ij}
+  \le \sum_{i, j \in V} (d_i + d_j + 2R)
+  = 2n \sum_{i \in V} d_i + 2 n^2 R
+  = 2n \sum_{i \in V} d_i + \frac12 ,
+\]
+by the choice of $R$, and therefore $\sum_{i \in V} d_i \ge 1/(4n)$.
+
+\emph{Level cuts.} For $\alpha \ge 0$, let
+$B_\alpha = \{v \in V : d_v \le \alpha\}$ be the ball of radius $\alpha$
+around $D$ (see \cref{L06:fig:dense}). It contains $D$, and it is one of the
+sets $S_i$ whenever $B_\alpha \ne V$, whatever the order of vertices with
+equal distances. So for every $\alpha \ge 0$,
+\[
+  \operatorname{cap}(B_\alpha, \bar B_\alpha)
+  \ge \mathrm{ALG} \cdot \abs{B_\alpha} \cdot \abs{\bar B_\alpha}
+  \ge \mathrm{ALG} \cdot \frac{n}{3} \cdot \abs{\bar B_\alpha} ,
+\]
+where both sides are $0$ if $B_\alpha = V$. An edge $\{i, j\}$ is cut by
+$B_\alpha$ exactly for $\alpha$ between $d_i$ and $d_j$, and
+$\abs{d_i - d_j} \le y_{ij}$ by the triangle inequality. Integrating over
+$\alpha$ gives
+\[
+  W = \sum_{\{i, j\} \in E} c_{ij} y_{ij}
+  \mathrel{\added{\ge}} \sum_{\{i, j\} \in E} c_{ij} \abs{d_i - d_j}
+  = \int_0^\infty \operatorname{cap}(B_\alpha, \bar B_\alpha) \, d\alpha
+  \ge \mathrm{ALG} \cdot \frac{n}{3} \int_0^\infty \abs{\bar B_\alpha} \, d\alpha .
+\]
+Finally, $\int_0^\infty \abs{\bar B_\alpha} \, d\alpha = \sum_{v \in V} d_v
+\ge 1/(4n)$, because $v \in \bar B_\alpha$ exactly for $\alpha < d_v$. Hence
+$W \ge \mathrm{ALG} \cdot \frac{n}{3} \cdot \frac{1}{4n} = \mathrm{ALG}/12$.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    v/.style={circle, fill, inner sep=1.2pt}]
+  \fill[pattern=north east lines] (0,0) circle (0.5);
+  \draw (0,0) circle (0.5);
+  \node at (0, 0.8) {$D$};
+  \draw[->] (0.5,0) -- (7.2,0);
+  \foreach \x/\l in {1.2/1, 2.4/2, 3.0/3, 4.6/4, 6.2/5} {
+    \node[v] at (\x, 0) {};
+  }
+  \node[below] at (1.2, -0.05) {$d_{v_{a}}$};
+  \node[below] at (2.4, -0.05) {$d_{v_{a+1}}$};
+  \node[below] at (6.2, -0.05) {$d_{v_n}$};
+  \draw[thick] (3.8, -0.6) -- (3.8, 0.6);
+  \node[above] at (3.8, 0.6) {$\alpha$};
+  \draw (-0.5, 1.0) -- (-0.5, 1.15) -- (3.8, 1.15) -- (3.8, 1.0);
+  \node[above] at (1.65, 1.15) {$B_\alpha$};
+  \node[right] at (7.2, 0) {distance to $D$};
+\end{tikzpicture}
+\caption{The dense case: the vertices of $D$ are at distance $0$ from $D$
+($a = \abs{D} + 1$), and the others are laid out by their distance to $D$.
+The ball $B_\alpha$ is a prefix of this order.}
+\label{L06:fig:dense}
+\end{figure}
+
+\subsection{The integrality gap: expander graphs}
+
+The rounding of \cref{L06:thm:rounding} loses a factor $O(\log n)$, and this
+is unavoidable for the metric relaxation. The bad instances come from the
+other important class of counterexamples in this course, constant degree
+expander graphs. An expander is a graph in which every set that is not too
+large has many edges leaving it.
+
+\begin{definition}\label{L06:def:expander}
+Let $d \ge 1$ and $\alpha > 0$. A $d$-regular graph $G = (V, E)$ is an
+\emph{$\alpha$-edge expander} if
+$\abs{E(S, \bar S)} \ge \alpha \cdot d \cdot \abs{S}$ for every
+$S \subseteq V$ with $\abs{S} \le \abs{V}/2$.
+\end{definition}
+
+Statements about a single graph are not meaningful here, so we consider
+infinite families of graphs. When a family is called a family of expanders
+without naming $\alpha$, it is meant that $\alpha$ is a positive absolute
+constant.
+
+\begin{fact}\label{L06:fact:expanders}
+There are $\alpha > 0$ and an infinite family of $3$-regular $\alpha$-edge
+expanders; see \cite{hoory2006expander}.
+\end{fact}
+
+For example, the union of a constant number of random perfect matchings on
+$n$ vertices is an expander with high probability. Deterministic
+constructions are also known: the graph on $\mathbb{Z}_p$, for a prime
+$p$, in which each $x$ is joined to $x + 1$, $x - 1$ and $x^{-1}$ (with
+$0^{-1} = 0$); graphs defined by groups, \added{such as the graphs on
+$\mathbb{Z}_m \times \mathbb{Z}_m$} of Margulis and of Gabber and
+Galil~\cite{gabber1981explicit}; and the zig-zag product
+of Reingold, Vadhan and Wigderson~\cite{reingold2002entropy}.
+
+\begin{proof}[Proof of \cref{L06:thm:gap}]
+Let $G$ be a $3$-regular $\alpha$-edge expander on $n \ge 36$ vertices, as in
+\cref{L06:fact:expanders}, with unit capacities. It is connected, because
+every nonempty $S$ with $\abs{S} \le n/2$ has an edge leaving it.
+
+\emph{All cuts are expensive.} Let $\emptyset \ne S \subsetneq V$, and by
+symmetry let $\abs{S} \le n/2$. Then
+$\Phi(S) = \abs{E(S, \bar S)} / (\abs{S} \cdot \abs{\bar S})
+\ge 3 \alpha \abs{S} / (\abs{S} \cdot n) = 3\alpha/n$, so
+$\Phi(G) \ge 3\alpha / n$, in accordance with
+\cref{L06:prop:sparsity-expansion}.
+
+\emph{Most vertices are far apart.} Let $h(i, j)$ be the hop distance
+(number of edges on a shortest path) between $i$ and $j$. A vertex has at
+most $3 \cdot 2^{t-1} \le 3^t$ vertices at hop distance exactly $t \ge 1$,
+because the first step has $3$ choices and every later step at most $2$ new
+ones. \added{Hence at most $1 + \sum_{t=1}^{s} 3 \cdot 2^{t-1} = 3 \cdot 2^s - 2$
+vertices lie within hop distance $s$. For $s = \lfloor \log_2(n/6) \rfloor$
+this is less than $n/2$, so more than $n/2$ vertices are at hop distance at
+least $s + 1 > \log_2(n/6)$ from any given vertex.} Consequently
+\[
+  H \coloneqq \sum_{i < j} h(i, j)
+  = \frac12 \sum_{i \in V} \sum_{j \in V} h(i, j)
+  \ge \frac12 \cdot n \cdot \frac{n}{2} \log_2 \frac{n}{6}
+  = \frac{n^2}{4} \log_2 \frac{n}{6} .
+\]
+
+\emph{A cheap LP solution.} Give every edge the length $1/H$ and let
+$y_{ij} = h(i, j)/H$ be the resulting shortest-path distance. This is a
+metric with $\sum_{i < j} y_{ij} = 1$, so it is feasible for
+\eqref{L06:eq:lp}, and since $\abs{E} = 3n/2$,
+\[
+  \mathrm{LP}(G) \le \sum_{\{i, j\} \in E} y_{ij} = \frac{3n/2}{H}
+  \le \frac{6}{n \log_2 (n/6)} = O\Bigl(\frac{1}{n \log n}\Bigr) .
+\]
+\added{Hence $\Phi(G) / \mathrm{LP}(G) \ge \frac{\alpha}{2} \log_2 (n/6)
+\ge \frac{\alpha}{4} \log_2 n$, since $\log_2 6 \le \frac12 \log_2 n$ for
+$n \ge 36$.} So the theorem holds with $c = \alpha / 4$, for logarithms to
+base~$2$.
+\end{proof}
+
+In this instance the linear program pretends that the sparsity is about
+$1/(n \log n)$, while every cut has sparsity of order $1/n$: on an expander,
+a typical pair of vertices is at distance $\Omega(\log n)$, and the metric
+relaxation spreads its unit of total length so thinly over the edges that
+each edge has length only $O(1/(n^2 \log n))$. \Cref{ch:L07} connects the
+relaxation to embeddings of metrics into $\ell_1$, and \cref{ch:L08} turns
+to eigenvalues and eigenvectors.

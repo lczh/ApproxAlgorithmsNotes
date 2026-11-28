@@ -1,0 +1,586 @@
+\section{Strengthening Convex Relaxations: SDP Hierarchies II}\label{ch:L22}
+\chaptersource{Lecture of October 20, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+This lecture extends the pseudo-distributions of \cref{ch:L21} in three
+ways and then applies them to Knapsack. We impose polynomial constraints on
+pseudo-distributions, which keeps optimization over them a semidefinite
+program; we move from the cube $\{-1,1\}^n$ to $\{0,1\}^n$ by a change of
+variables; and we show that a pseudo-distribution agrees with an actual
+distribution on every small set of variables. We then start the proof that
+the degree-$(2t+2)$ sum-of-squares relaxation of Knapsack has integrality gap
+at most $1 + 1/(t-1)$, which approximates $\mathrm{OPT}$ within a factor
+$1 + \varepsilon$ in time $n^{O(1/\varepsilon)}$. The idea is that a
+feasible solution contains fewer than $t$ items of large value, so the
+pseudo-distribution behaves like an actual distribution on the large items.
+Conditioning on which large items are chosen then leaves feasible solutions
+of the linear relaxation of the remaining instance, which \cref{ch:L23}
+compares with integral solutions through the bound of \cref{ch:L21}.
+
+We use the notation of \cref{ch:L21}: $x_S = \prod_{i \in S} x_i$, the
+degree of a function on the cube, pseudo-distributions $D$, their
+pseudo-expectations $\pE_D$ and their degree, and the
+Cauchy--Schwarz inequality for pseudo-distributions.
+
+\subsection{Constrained pseudo-distributions}
+
+\begin{definition}\label{L22:def:constraint}
+Let $D$ be a pseudo-distribution of degree $2t$ on $\{-1,1\}^n$, and let $q$
+be a polynomial. We say that $D$ \emph{satisfies the constraint}
+$q(x) \ge 0$ if
+\[
+  \pE_D\, p^2 q \ge 0 \quad \text{for every polynomial } p
+  \text{ with } 2 \deg(p) + \deg(q) \le 2t .
+\]
+\end{definition}
+
+\added{If $D$ is a probability distribution supported on
+$\{x : q(x) \ge 0\}$, then $p^2 q \ge 0$ on its support, so $D$ satisfies
+the constraint $q \ge 0$.} Optimizing over constrained pseudo-distributions
+is still a semidefinite program.
+
+\begin{corollary}\label{L22:cor:sdp}
+Let $p, q_1, \dots, q_m$ be polynomials of degree at most $2t$ on
+$\{-1,1\}^n$. The problem of finding a pseudo-distribution $D$ of degree
+$2t$ on $\{-1,1\}^n$ that maximizes $\pE_D\, p$ subject to
+satisfying the constraints $q_1 \ge 0, \dots, q_m \ge 0$ is a semidefinite
+program of size $\mathrm{poly}(m, n^{O(t)})$, which can be written down in
+time $\mathrm{poly}(m, n^{O(t)})$.
+\end{corollary}
+
+\begin{proof}
+\added{As in \cref{ch:L21}, the variables are the pseudo-moments
+$\gamma_S = \pE_D x_S$, $|S| \le 2t$, with $\gamma_\emptyset = 1$,
+the objective is linear in them, and $D$ has degree $2t$ if and only if the
+moment matrix $M_t$ is positive semidefinite. Fix a constraint
+$q = q_i = \sum_U \hat q(U)\, x_U$ and let
+$\ell = \lfloor (2t - \deg q)/2 \rfloor$. Define the \emph{localizing matrix}
+$M^{q}$, indexed by the sets of size at most $\ell$, by
+\[
+  M^{q}(S, T) \coloneqq \pE_D\, x_S x_T q
+  = \sum_U \hat q(U)\, \gamma_{S \triangle T \triangle U} ,
+\]
+which only involves pseudo-moments of degree at most
+$2\ell + \deg q \le 2t$. For $p = \sum_{|S| \le \ell} w_S x_S$ the same
+computation as for the moment matrix gives
+$\pE_D\, p^2 q = w^{\top} M^{q} w$. Hence $D$ satisfies
+$q \ge 0$ if and only if $M^{q} \succeq 0$, a semidefinite constraint that
+is linear in the variables. The program has $\binom{n}{\le 2t}$ variables and
+$m + 1$ semidefinite constraints of size at most $\binom{n}{\le t}$.}
+\end{proof}
+
+\subsection{Pseudo-distributions on \texorpdfstring{$\{0,1\}^n$}{the 0/1 cube} and low-degree transformations}
+
+Knapsack is naturally stated over $\{0,1\}^n$. On $\{0,1\}^n$ we have
+$x_i^2 = x_i$, so $x_S x_T = x_{S \cup T}$. \added{Every function
+$f \colon \{0,1\}^n \to \R$ is a multilinear polynomial,
+$f(x) = \sum_{z} f(z) \prod_{i : z_i = 1} x_i \prod_{i : z_i = 0} (1 - x_i)$,
+and this representation is unique, because the $2^n$ monomials $x_S$ span the
+$2^n$-dimensional space of functions on $\{0,1\}^n$.} The degree of a
+function, pseudo-distributions, pseudo-expectations, their degree, and
+constrained pseudo-distributions are defined exactly as on $\{-1,1\}^n$. The
+proof of the Cauchy--Schwarz inequality in \cref{ch:L21} uses only linearity
+and the nonnegativity of $\pE h^2$ for $\deg h \le t$, so it holds
+on $\{0,1\}^n$ as well. Applied to $f$ and to $-f$, it gives
+$\abs{\pE\, fg} \le (\pE f^2)^{1/2}
+(\pE g^2)^{1/2}$ for $\deg f, \deg g \le t$ and $D$ of degree at
+least $2t$.
+
+\begin{proposition}\label{L22:prop:transform}
+Let $D$ be a pseudo-distribution of degree $2t$ on $\{-1,1\}^n$. Define a
+pseudo-distribution $D'$ on $\{0,1\}^n$ by
+\[
+  \pE_{D'} X_S \coloneqq
+  \pE_D \prod_{i \in S} \frac{1 + x_i}{2}
+  \qquad \text{for every } S \subseteq [n],
+\]
+extended linearly to all functions of $X \in \{0,1\}^n$. Then $D'$ is a
+pseudo-distribution of degree $2t$ on $\{0,1\}^n$.
+\end{proposition}
+
+\begin{proof}
+\added{The map $\varphi(x) = (1 + x)/2$, applied coordinatewise, is a
+bijection from $\{-1,1\}^n$ to $\{0,1\}^n$. Let $D'(X) \coloneqq D(2X - 1)$.
+Then $\pE_{D'} f = \sum_x f(\varphi(x))\, D(x)
+= \pE_D (f \circ \varphi)$ for every $f$; for $f = X_S$ this is
+the formula above, and since the monomials form a basis, $D'$ is the unique
+pseudo-distribution with these pseudo-expectations. Its total mass is
+$\pE_D 1 = 1$. If $f$ has degree at most $t$ in $X$, then
+substituting $X_i = (1 + x_i)/2$ gives a polynomial $f \circ \varphi$ of
+degree at most $t$ in $x$, so
+$\pE_{D'} f^2 = \pE_D (f \circ \varphi)^2 \ge 0$.}
+\end{proof}
+
+\begin{remark}\label{L22:rem:basis}
+The same holds more generally for low-degree polynomial transformations.
+\added{If $Y_j = \varphi_j(x)$ with each $\varphi_j$ a polynomial of degree at
+most $k$, then $f \mapsto \pE_D f(\varphi(x))$ is nonnegative on
+squares of polynomials of degree at most $t$ in $Y$ whenever $D$ has degree
+at least $2kt$, by the same argument.} This property is often called the
+\emph{basis invariance} of sum-of-squares relaxations. \added{In the setting
+of \cref{L22:prop:transform}, $D'$ satisfies a constraint $q \ge 0$ if and
+only if $D$ satisfies $q \circ \varphi \ge 0$, with the same degrees, so
+\cref{L22:cor:sdp} holds on $\{0,1\}^n$ as well.}
+\end{remark}
+
+\subsection{Local distributions}
+
+\begin{lemma}\label{L22:lem:local}
+Let $D$ be a pseudo-distribution on $\{-1,1\}^n$ of degree at least $2t$,
+and let $S \subseteq [n]$ with $|S| \le t$. Then there is a probability
+distribution $\mu$ on $\{-1,1\}^S$ such that
+$\pE_D x_T = \E_{\mu} x_T$ for every $T \subseteq S$.
+\end{lemma}
+
+In words, $D$ locally agrees with actual probability distributions.
+
+\begin{proof}
+\added{For $z \in \{-1,1\}^S$, let
+$\one_z(x) = \prod_{i \in S} (1 + z_i x_i)/2$, the indicator that $x_i = z_i$
+for every $i \in S$. It has degree $|S| \le t$ and $\one_z^2 = \one_z$, so
+$\mu(z) \coloneqq \pE_D \one_z = \pE_D \one_z^2 \ge 0$.
+As functions, $\sum_z \one_z = 1$ and $\sum_z z_T \one_z(x) = x_T$ for
+$T \subseteq S$. By linearity, $\sum_z \mu(z) = 1$ and
+$\E_\mu x_T = \sum_z \mu(z) z_T = \pE_D x_T$.}
+\end{proof}
+
+\begin{lemma}\label{L22:lem:nonneg}
+Let $D$ be a pseudo-distribution on $\{0,1\}^n$ of degree at least $2$. Then
+$\pE_D x_i \ge 0$ for every $i \in [n]$. \added{More generally, if
+$D$ has degree at least $2t$, then $\pE_D x_T \ge 0$ for every
+$T$ with $|T| \le t$.}
+\end{lemma}
+
+\begin{proof}
+On $\{0,1\}^n$ we have $x_i = x_i^2$, so
+$\pE\, x_i = \pE\, x_i^2 \ge 0$. \added{Likewise
+$x_T = x_T^2$, and $x_T$ has degree $|T| \le t$.}
+\end{proof}
+
+\subsection{Two facts about pseudo-distributions for Knapsack}
+
+From now on, we fix an instance of Knapsack as in \cref{ch:L21}: sizes
+$c_i > 0$, values $v_i \ge 0$ and a capacity $C$ with $c_i \le C$. A choice
+of items is a vector $x \in \{0,1\}^n$, and we write
+\[
+  q(x) \coloneqq C - \sum_{i=1}^n c_i x_i ,
+\]
+so that $x$ is feasible if and only if $q(x) \ge 0$. A pseudo-distribution on
+$\{0,1\}^n$ \emph{satisfies the knapsack constraint} if it satisfies
+$q \ge 0$. For $T \subseteq [n]$ we write $c(T) \coloneqq \sum_{i \in T} c_i$
+and $v(T) \coloneqq \sum_{i \in T} v_i$.
+
+Our goal is to show that pseudo-distributions of degree $O(t)$ satisfying the
+knapsack constraint approximate Knapsack within a factor $1 + 1/(t-1)$. In
+particular, for every $\varepsilon > 0$ this approximates $\mathrm{OPT}$
+within $1 + \varepsilon$ in time $n^{O(1/\varepsilon)}$. The proof needs two
+basic facts about pseudo-distributions.
+
+\begin{lemma}\label{L22:lem:vanish}
+Let $S \subseteq [n]$ and let $k \ge 0$ be an integer such that every feasible
+$x \in \{0,1\}^n$ satisfies \added{$\sum_{i \in S} x_i \le k$}. Let $D$ be a
+pseudo-distribution on $\{0,1\}^n$ of degree $2s$ with
+$s \ge \added{k + 2}$ that satisfies the knapsack constraint. Then
+\[
+  \pE_D x_T = 0 \quad \text{for every } T \subseteq S \text{ with }
+  k + 1 \le |T| \added{{}\le 2s} .
+\]
+\end{lemma}
+
+For example, if $c_1 = c_2 = 1$ and $C = 2.9$, every feasible $x$ has
+$x_1 + x_2 \le 2$: since the $x_i$ are integers, the capacity $2.9$ can be
+rounded down. The lemma is clear for an actual distribution supported on
+feasible points. Restricted to $S$, such a distribution is supported on
+vectors with at most $k$ ones, so the event $x_i = 1$ for all $i \in T$ has
+probability $0$ when $|T| \ge k+1$, and $\E x_T$ is exactly the probability
+of that event. The proof for pseudo-distributions conditions on this event.
+
+\begin{proof}
+\added{\emph{Step 1: $|T| = k + 1$.} The set $T$ is infeasible, since its
+indicator vector has $k + 1$ ones in $S$; hence $c(T) > C$. On $\{0,1\}^n$,
+$x_T = x_T^2$, and $2|T| + \deg q = 2k + 3 \le 2s$, so the knapsack
+constraint gives $\pE\, x_T q = \pE\, x_T^2 q \ge 0$.
+Since $x_T x_i = x_T$ for $i \in T$,
+\[
+  0 \le \pE\, x_T q
+  = \bigl(C - c(T)\bigr)\, \pE\, x_T
+    - \sum_{i \notin T} c_i\, \pE\, x_{T \cup \{i\}} .
+\]
+By \cref{L22:lem:nonneg}, $\pE\, x_{T \cup \{i\}} \ge 0$ because
+$|T \cup \{i\}| = k + 2 \le s$, and the $c_i$ are positive. Hence
+$(C - c(T))\, \pE\, x_T \ge 0$. As $C - c(T) < 0$ and
+$\pE\, x_T \ge 0$ (again by \cref{L22:lem:nonneg}), we get
+$\pE\, x_T = 0$. For an actual distribution, the inequality above
+says that the expectation of $q$ conditioned on $x_T = 1$ is at most
+$C - c(T) < 0$, which is impossible for a distribution on feasible points.}
+
+\added{\emph{Step 2: $k + 1 \le |T| \le 2s$.} Choose $A \subseteq T$ with
+$|A| = k + 1$, so $\pE\, x_A = 0$ by Step 1. If $|T| \le s$, then
+$x_T = x_A\, x_{T \setminus A}$ with both factors of degree at most $s$, and
+the Cauchy--Schwarz inequality gives
+\[
+  \abs{\pE\, x_T}
+  \le \bigl(\pE\, x_A^2\bigr)^{1/2}
+      \bigl(\pE\, x_{T \setminus A}^2\bigr)^{1/2}
+  = \bigl(\pE\, x_A\bigr)^{1/2}
+    \bigl(\pE\, x_{T \setminus A}\bigr)^{1/2} = 0 .
+\]
+If $s < |T| \le 2s$, choose $A' \subseteq T$ with $A \subseteq A'$ and
+$|A'| = s$. By the previous case $\pE\, x_{A'} = 0$, and the same
+inequality applied to $x_T = x_{A'}\, x_{T \setminus A'}$, with
+$|T \setminus A'| \le s$, gives $\pE\, x_T = 0$.}
+\end{proof}
+
+\begin{lemma}\label{L22:lem:global}
+Let $k \ge 0$ and $s \ge k + 1$ be integers, and let $D$ be a pseudo-distribution on
+$\{0,1\}^n$ of degree $2s$ such that $\pE_D x_T = 0$ for every $T$
+with $k + 1 \le |T| \added{{}\le 2s}$. Then there is a probability
+distribution $\mu$ on $\{0,1\}^n$ such that
+\[
+  \E_\mu x_T = \pE_D x_T \quad \text{for every } T \subseteq [n]
+  \added{\text{ with } |T| \le 2s} ,
+\]
+and $\E_\mu x_T = 0$ for every $T$ with $|T| \ge k + 1$.
+\end{lemma}
+
+That is, up to degree $2s$, $D$ is an actual probability distribution.
+\added{The restriction to degree $2s$ is necessary, because nothing
+constrains the pseudo-expectations of monomials of degree larger than $2s$.
+For example, on $\{0,1\}^3$ the function
+$D(x) = \one[x = 0] - \frac{1}{20} (-1)^{x_1 + x_2 + x_3}$ has the same
+pseudo-moments of degree at most $2$ as the point mass at $0$, so it is a
+pseudo-distribution of degree $2$ satisfying the hypothesis with $k = 0$ and
+$s = 1$, but $D(1,1,0) < 0$.}
+
+\begin{proof}
+Since the monomials form a basis of the functions on $\{0,1\}^n$, there is a
+unique function $\mu$ on $\{0,1\}^n$ with $\E_\mu x_T = \pE_D x_T$
+for $|T| \le 2s$ and $\E_\mu x_T = 0$ for $|T| > 2s$, where
+$\E_\mu f \coloneqq \sum_x f(x) \mu(x)$. By hypothesis,
+$\E_\mu x_T = 0$ for every $|T| \ge k + 1$, and
+$\sum_x \mu(x) = \E_\mu x_\emptyset = 1$. It is enough to prove that
+$\E_\mu f^2 \ge 0$ for every $f \colon \{0,1\}^n \to \R$: applied to the
+indicator $f = \one_z$ of a point $z$, this gives
+$\mu(z) = \E_\mu \one_z^2 \ge 0$, so $\mu$ is a probability distribution.
+
+Write $f = f_{\mathrm{small}} + f_{\mathrm{large}}$, where
+$f_{\mathrm{small}} = \sum_{|T| \le \added{k}} f_T x_T$ and
+$f_{\mathrm{large}} = \sum_{|T| \added{{}> k}} f_T x_T$. Squaring and taking
+$\E_\mu$,
+\[
+  \E_\mu f^2 = \E_\mu f_{\mathrm{small}}^2
+  + 2\, \E_\mu f_{\mathrm{small}} f_{\mathrm{large}}
+  + \E_\mu f_{\mathrm{large}}^2 .
+\]
+\added{Every monomial of $f_{\mathrm{small}} f_{\mathrm{large}}$ and of
+$f_{\mathrm{large}}^2$ is $x_S x_T = x_{S \cup T}$ with $|T| \ge k + 1$, so the
+last two terms vanish. The monomials of $f_{\mathrm{small}}^2$ are
+$x_{S \cup T}$ with $|S \cup T| \le 2k \le 2s$, on which $\E_\mu$ and
+$\pE_D$ agree. Hence
+$\E_\mu f^2 = \pE_D f_{\mathrm{small}}^2 \ge 0$, because
+$f_{\mathrm{small}}$ has degree at most $k \le s$.}
+\end{proof}
+
+\subsection{The sum-of-squares relaxation of Knapsack}
+
+For $s \ge 1$, the \emph{degree-$2s$ sum-of-squares relaxation} of Knapsack
+is
+\[
+  \mathrm{SOS}_{2s} \coloneqq \max_D\, \pE_D \sum_{i=1}^n v_i x_i ,
+\]
+where the maximum is over the pseudo-distributions $D$ on $\{0,1\}^n$ of
+degree $2s$ that satisfy the knapsack constraint.
+By \cref{L22:cor:sdp} and \cref{L22:rem:basis}, it is a semidefinite program
+of size $n^{O(s)}$. The point mass at an optimal solution satisfies the
+knapsack constraint, so $\mathrm{SOS}_{2s} \ge \mathrm{OPT}$.
+
+\begin{theorem}\label{L22:thm:knapsack}
+Let $t \ge 2$. For every pseudo-distribution $D$ on
+\added{$\{0,1\}^n$} of degree at least \added{$2t + 2$} that satisfies the
+knapsack constraint,
+\[
+  \pE_D \sum_{i=1}^n v_i x_i
+  \le \Bigl( 1 + \frac{1}{t-1} \Bigr) \mathrm{OPT} .
+\]
+Thus the integrality gap of the degree-$(2t+2)$ sum-of-squares relaxation,
+a semidefinite program of size $n^{O(t)}$, is at most $1 + 1/(t-1)$.
+\end{theorem}
+
+This bound, and the conditioning argument that proves it, are due to Karlin,
+Mathieu and Nguyen~\cite{karlin2011integrality}.
+
+\begin{remark}\label{L22:rem:degree2t}
+\added{The bound of \cref{L22:thm:knapsack} already holds for
+pseudo-distributions of degree $2t$. To see this, define the large items in
+the proof below by the strict inequality $v_i > \mathrm{OPT}/(t-1)$. A
+feasible solution then contains at most $t - 2$ large items, since $t - 1$
+of them have total value larger than $\mathrm{OPT}$, and the proof goes
+through with every threshold lowered by one: \cref{L22:lem:vanish} is
+applied with $k = t - 2$ and $s = t$, and $\mathrm{Red}$ deletes the
+monomials with at least $t - 1$ large items. Every item outside $S$ still has
+value at most $\mathrm{OPT}/(t-1)$, which is all that the last step
+(\cref{ch:L23}) needs. Karlin, Mathieu and Nguyen state the result in this
+form, for the $t$-th level of the Lasserre hierarchy, whose moment and
+localizing matrices are those of degree $2t$ here.}
+\end{remark}
+
+\begin{corollary}\label{L22:cor:knapsack}
+For every $\varepsilon \in (0, 1]$, let
+$t = 1 + \lceil 1/\varepsilon \rceil$. Then $\mathrm{SOS}_{2t+2}$ is a
+semidefinite program of size $n^{O(1/\varepsilon)}$, and
+$\mathrm{OPT} \le \mathrm{SOS}_{2t+2} \le (1 + \varepsilon)\, \mathrm{OPT}$.
+\end{corollary}
+
+\begin{proof}
+The size is $n^{O(t)} = n^{O(1/\varepsilon)}$, and
+$1/(t-1) = 1/\lceil 1/\varepsilon \rceil \le \varepsilon$, so the bounds
+follow from \cref{L22:thm:knapsack}. \added{Solving the program up to an
+additive error $\delta > 0$ gives a number in
+$[\mathrm{OPT} - \delta, (1 + \varepsilon)\mathrm{OPT} + \delta]$.}
+\end{proof}
+
+The proof of \cref{L22:thm:knapsack} takes the rest of this lecture and is
+completed in \cref{ch:L23}. A pseudo-distribution of degree at least $2t+2$
+that satisfies the knapsack constraint is in particular a pseudo-distribution
+of degree $2t+2$ that satisfies it, so we assume that $D$ has degree exactly
+$2t+2$. If $\mathrm{OPT} = 0$, then every $v_i = 0$, because each single item
+is feasible, and there is nothing to prove; so we assume $\mathrm{OPT} > 0$.
+Let
+\[
+  S \coloneqq \Bigl\{ i \in [n] \Bigm| v_i \ge \frac{\mathrm{OPT}}{t-1}
+  \Bigr\}
+\]
+be the set of \emph{large} items. Every feasible $x$ satisfies
+$\sum_{i \in S} x_i \le t - 1$: a feasible set with at least $t$ large items
+would collect value at least $t\, \mathrm{OPT}/(t-1) > \mathrm{OPT}$. By
+\cref{L22:lem:vanish} with $k = t - 1$ and $s = t + 1 = k + 2$,
+\begin{equation}\label{L22:eq:vanish}
+  \pE_D x_T = 0 \quad \text{for every } T \subseteq S \text{ with }
+  t \le |T| \le 2t + 2 .
+\end{equation}
+
+Let $D_S$ be the restriction of $D$ to the variables in $S$, the function on
+$\{0,1\}^S$ given by $D_S(z) = \sum_{x : x|_S = z} D(x)$, where $x|_S$ is
+the restriction of $x$ to the coordinates in $S$. For every $f$ that
+depends only on the coordinates in $S$ we have
+$\pE_{D_S} f = \pE_D f$, so $D_S$ is a
+pseudo-distribution of degree $2t + 2$ on $\{0,1\}^S$. By
+\eqref{L22:eq:vanish} and \cref{L22:lem:global}, applied to $D_S$ with
+$k = t - 1$ and $s = t + 1$, there is a probability distribution $\mu$ on
+$\{0,1\}^S$ with
+\begin{equation}\label{L22:eq:mu}
+  \E_\mu x_T = \pE_D x_T \text{ for } T \subseteq S,\ |T| \le 2t + 2,
+  \quad\text{and}\quad
+  \E_\mu x_T = 0 \text{ for } T \subseteq S,\ |T| \ge t .
+\end{equation}
+Thus $D$, restricted to $S$, is a global distribution up to degree $2t+2$.
+Note that $|S|$ can be much larger than $2t + 2$, and \eqref{L22:eq:mu} still
+holds; so this is not the plain local property of \cref{L22:lem:local}.
+
+For $U \subseteq S$, let
+$p_U \coloneqq \Pr_{z \sim \mu}\bigl[\{i \in S : z_i = 1\} = U\bigr]$ be the
+probability under $\mu$ that the large items chosen are exactly those in
+$U$, and let
+\[
+  f_{S,U}(x) \coloneqq \prod_{i \in U} x_i \prod_{i \in S \setminus U}
+  (1 - x_i) ,
+\]
+which is $1$ if $x_i = 1$ for every $i \in U$ and $x_i = 0$ for every
+$i \in S \setminus U$, and $0$ otherwise. Expanding
+$\prod_{i \in S} \bigl( x_i + (1 - x_i) \bigr) = 1$ gives
+\begin{equation}\label{L22:eq:partition}
+  \sum_{U \subseteq S} f_{S,U} = 1 .
+\end{equation}
+
+\subsection{Reduced polynomials and conditioning on the large items}
+
+The polynomial $f_{S,U}$ has degree $|S|$, which can exceed the degree of
+$D$. We replace it by a low-degree polynomial with the same behavior under
+$\pE_D$. First we extend \eqref{L22:eq:vanish} to monomials with
+one more variable outside $S$.
+
+\begin{lemma}\label{L22:lem:vanish-out}
+For every $T \subseteq S$ with \added{$t \le {}$}$|T| \le 2t - 1$ and every
+$i \notin S$, we have $\pE_D x_T x_i = 0$.
+\end{lemma}
+
+\begin{proof}
+Let $T_1 \subseteq T$ with $|T_1| = t$. Then
+$x_T x_i = x_{T_1} \cdot x_{T \setminus T_1} x_i$, where the two factors
+have degrees $t$ and $|T| - t + 1 \le t$, both at most $t + 1$. By the
+Cauchy--Schwarz inequality and \eqref{L22:eq:vanish},
+\[
+  \abs{\pE\, x_T x_i}
+  \le \bigl(\pE\, x_{T_1}^2\bigr)^{1/2}
+      \bigl(\pE\, (x_{T \setminus T_1} x_i)^2\bigr)^{1/2}
+  = \bigl(\pE\, x_{T_1}\bigr)^{1/2}
+      \bigl(\pE\, (x_{T \setminus T_1} x_i)^2\bigr)^{1/2}
+  = 0 . \qedhere
+\]
+\end{proof}
+
+\begin{definition}\label{L22:def:red}
+For a polynomial $f = \sum_{T \subseteq [n]} f_T\, x_T$ on $\{0,1\}^n$,
+written in its multilinear representation, the \emph{reduction} of $f$ is
+\[
+  \mathrm{Red}(f) \coloneqq \sum_{T : |T \cap S| \le \added{t - 1}} f_T\, x_T .
+\]
+That is, $\mathrm{Red}$ deletes every monomial that contains at least $t$
+large items.
+\end{definition}
+
+The map $\mathrm{Red}$ is linear. The monomials of $f_{S,U}$ are the $x_T$
+with $U \subseteq T \subseteq S$, so $\mathrm{Red}(f_{S,U})$ has degree at
+most $t - 1$, and $\mathrm{Red}(f_{S,U}) = 0$ when $|U| \ge t$. The
+monomials that $\mathrm{Red}$ deletes from $f_{S,U}$ have pseudo-expectation
+$0$ by \eqref{L22:eq:vanish}, even after multiplication by one more variable
+(\cref{L22:lem:vanish-out}). This suggests that $\mathrm{Red}(f_{S,U})$ can
+replace $f_{S,U}$, and the following lemmas make this precise.
+
+\begin{lemma}\label{L22:lem:red-sum}
+$\sum_{U \subseteq S} \mathrm{Red}(f_{S,U}) = 1$, and
+$\sum_{U \subseteq S} \mathrm{Red}(f_{S,U})\, x_i = x_i$ for every
+$i \in [n]$.
+\end{lemma}
+
+\begin{proof}
+By linearity and \eqref{L22:eq:partition},
+$\sum_U \mathrm{Red}(f_{S,U}) = \mathrm{Red}\bigl(\sum_U f_{S,U}\bigr)
+= \mathrm{Red}(1) = 1$. \added{Multiplying this identity by $x_i$ gives the
+second one.}
+\end{proof}
+
+For $U \subseteq S$ with $\pE_D \mathrm{Red}(f_{S,U}) > 0$ and
+$i \in [n]$, define
+\[
+  y_i^U \coloneqq \frac{\pE_D\, x_i\, \mathrm{Red}(f_{S,U})}
+  {\pE_D\, \mathrm{Red}(f_{S,U})} .
+\]
+Intuitively, $y_i^U$ is the conditional expectation of $x_i$ given
+$f_{S,U}(x) = 1$, that is, given that the large items chosen are exactly
+those in $U$.
+
+\begin{lemma}\label{L22:lem:square}
+For every $U \subseteq S$ and every $i \in [n]$,
+\[
+  \pE_D\, \mathrm{Red}(f_{S,U})^2\, x_i
+  = \pE_D\, \mathrm{Red}(f_{S,U})\, \added{x_i}
+  \quad\text{and}\quad
+  \pE_D\, \mathrm{Red}(f_{S,U})^2
+  = \pE_D\, \mathrm{Red}(f_{S,U}) .
+\]
+\end{lemma}
+
+\begin{proof}
+Write $f = f_{S,U}$, $g = \mathrm{Red}(f)$ and $h = f - g$. Since $f$ takes
+only the values $0$ and $1$, $f^2 = f$. The idea is that
+$\mathrm{Red}(f)^2$ equals $\mathrm{Red}(f^2) = \mathrm{Red}(f)$ up to terms of
+high degree in the large items, whose pseudo-expectations vanish.
+\added{Precisely, $f = f^2 = g^2 + 2gh + h^2$. Every monomial of $gh$ and of
+$h^2$ contains a monomial of $h$, hence at least $t$ large items, so
+$g = \mathrm{Red}(f) = \mathrm{Red}(g^2)$. The monomials of $g^2$ are
+$x_{T \cup T'}$ with $T, T' \subseteq S$ of size at most $t - 1$. Hence
+$H \coloneqq g^2 - g = g^2 - \mathrm{Red}(g^2)$ is a linear combination of
+monomials $x_V$ with $V \subseteq S$ and $t \le |V| \le 2t - 2$. For each
+such $V$: $\pE\, x_V = 0$ by \eqref{L22:eq:vanish}; if
+$i \notin S$, then $\pE\, x_V x_i = 0$ by
+\cref{L22:lem:vanish-out}; and if $i \in S$, then $x_V x_i = x_{V \cup \{i\}}$
+with $V \cup \{i\} \subseteq S$ and $t \le |V \cup \{i\}| \le 2t - 1$, so
+$\pE\, x_V x_i = 0$ by \eqref{L22:eq:vanish}. Therefore
+$\pE\, H = \pE\, H x_i = 0$, which gives both
+identities.}
+\end{proof}
+
+\begin{lemma}\label{L22:lem:on-s}
+For every $U \subseteq S$, $\pE_D\, \mathrm{Red}(f_{S,U}) = p_U$,
+and for every $i \in S$,
+\[
+  \pE_D\, x_i\, \mathrm{Red}(f_{S,U}) =
+  \begin{cases} p_U & \text{if } i \in U, \\ 0 & \text{if } i \in S \setminus U .
+  \end{cases}
+\]
+In particular, if $\pE_D\, \mathrm{Red}(f_{S,U}) > 0$, then
+$y_i^U = 1$ for $i \in U$ and $y_i^U = 0$ for $i \in S \setminus U$; and
+\begin{equation}\label{L22:eq:star}
+  \pE_D \sum_{i \in S} c_i x_i\, \mathrm{Red}(f_{S,U})
+  = \E_\mu \sum_{i \in S} c_i x_i f_{S,U}
+  = c(U)\, \pE_D\, \mathrm{Red}(f_{S,U}) .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Let $g = \mathrm{Red}(f_{S,U})$. \added{It depends only on the coordinates in
+$S$, and its monomials $x_T$ have $|T| \le t - 1$, so by \eqref{L22:eq:mu},
+$\pE_D\, g = \E_\mu\, g$. The difference $f_{S,U} - g$ consists of
+monomials $x_T$ with $T \subseteq S$ and $|T| \ge t$, which have
+$\E_\mu x_T = 0$ by \eqref{L22:eq:mu}. Hence
+$\pE_D\, g = \E_\mu f_{S,U} = p_U$. Similarly, for $i \in S$ the
+monomials of $x_i g$ have degree at most $t$, so
+$\pE_D\, x_i g = \E_\mu x_i g = \E_\mu x_i f_{S,U}$. As functions
+on $\{0,1\}^S$, $x_i f_{S,U} = f_{S,U}$ if $i \in U$ and $x_i f_{S,U} = 0$ if
+$i \in S \setminus U$, which gives the formula and
+\eqref{L22:eq:star}.}
+\end{proof}
+
+In particular, the numbers $\pE_D\, \mathrm{Red}(f_{S,U}) = p_U$
+are nonnegative and sum to $1$, as \cref{L22:lem:red-sum} also shows.
+
+\begin{lemma}\label{L22:lem:y}
+Let $U \subseteq S$.
+\begin{enumerate}
+\item If $\pE_D\, \mathrm{Red}(f_{S,U}) = 0$, then
+  $\pE_D\, x_i\, \mathrm{Red}(f_{S,U}) = 0$ for every $i \in [n]$.
+\item If $\pE_D\, \mathrm{Red}(f_{S,U}) > 0$, then
+  $0 \le y_i^U \le 1$ for every $i \in [n]$, and
+  \[
+    \sum_{i \added{{}\notin S}} c_i\, y_i^U \le C - c(U) .
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Write $g = \mathrm{Red}(f_{S,U})$, a polynomial of degree at most $t - 1$.
+
+(1) By the Cauchy--Schwarz inequality and \cref{L22:lem:square},
+\[
+  \abs{\pE\, g\, x_i}
+  \le \bigl(\pE\, g^2\bigr)^{1/2}
+      \bigl(\pE\, x_i^2\bigr)^{1/2}
+  = \bigl(\pE\, g\bigr)^{1/2}
+      \bigl(\pE\, x_i\bigr)^{1/2} = 0 .
+\]
+
+(2) By \cref{L22:lem:square},
+$y_i^U = \pE\, g\, x_i / \pE\, g
+= \pE\, g^2 x_i / \pE\, g^2$. Since $x_i = x_i^2$ on
+$\{0,1\}^n$,
+\[
+  \pE\, g^2 (1 - x_i)
+  = \pE\, g^2 (1 - 2x_i + x_i^2)
+  = \pE\, \bigl(g (1 - x_i)\bigr)^2 \ge 0 ,
+\]
+because $g(1 - x_i)$ has degree at most $t$. Thus
+$\pE\, g^2 x_i \le \pE\, g^2$, that is,
+$y_i^U \le 1$. Next, $\pE\, g = \pE\, g^2 > 0$ and
+$\pE\, g\, x_i = \pE\, g^2 x_i^2
+= \pE\, (g x_i)^2 \ge 0$, so $y_i^U \ge 0$.
+
+For the capacity bound, $g^2$ is the square of a polynomial of degree at most
+$t - 1$, and $2(t-1) + 1 \le 2t + 2$. Since $D$ satisfies the knapsack
+constraint, $\pE\, g^2 \bigl( C - \sum_{i \in [n]} c_i x_i \bigr)
+\ge 0$, which by \cref{L22:lem:square} reads
+\begin{equation}\label{L22:eq:doublestar}
+  C\, \pE\, g \ge \pE \sum_{i \in [n]} c_i x_i\, g .
+\end{equation}
+Subtracting \eqref{L22:eq:star} from \eqref{L22:eq:doublestar} gives
+\[
+  \pE \sum_{i \notin S} c_i x_i\, g
+  \le C\, \pE\, g - c(U)\, \pE\, g .
+\]
+Dividing by $\pE\, g > 0$ gives
+$\sum_{i \notin S} c_i\, y_i^U \le C - c(U)$.
+\end{proof}
+
+So for each $U$ of positive weight, the vector $(y_i^U)_{i \notin S}$ is a
+feasible solution of the linear relaxation of Knapsack restricted to the
+items outside $S$, with capacity $C - c(U)$. \Cref{ch:L23} uses this to
+complete the proof of \cref{L22:thm:knapsack}.

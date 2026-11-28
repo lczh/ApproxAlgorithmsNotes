@@ -1,0 +1,522 @@
+\section{The Arora--Rao--Vazirani Algorithm II}\label{ch:L11}
+\chaptersource{Lecture of September 24, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+\Cref{ch:L10} reduced the $O(\sqrt{\log n})$-approximation for the balanced
+sparsest cut problem to the ARV structure theorem, which this lecture
+proves. The theorem has nothing to do with the graph: it asserts that a
+squared Euclidean metric on unit vectors with large average distance
+contains two sets of linear size at distance $\Omega(1/\sqrt{\log n})$ from
+each other. We find such sets by projecting the vectors onto a random
+Gaussian direction, keeping the points with very negative and very
+positive projections, and removing a greedily chosen matching of close
+pairs; either the remaining sets are large, or the matching is large. A
+chaining argument then shows that the matching cannot be large: it links
+matching edges into long paths, so that expected maxima over
+neighborhoods grow, and compares this growth with the $O(\sqrt{\log n})$
+bound for the maximum of Gaussian variables. This argument, based on
+expected maxima over $k$-neighborhoods, is the one in Rothvoss's lecture
+notes~\cite{rothvoss2016lecture}.
+
+\subsection{The structure theorem and vertex separators}
+
+Throughout this lecture, $n \ge 2$, and $v_1, \dots, v_n \in \R^n$ are unit
+vectors such that
+\[
+  d(i, j) = \frac14 \norm{v_i - v_j}_2^2 \qquad (i, j \in [n])
+\]
+satisfies the triangle inequality $d(i, j) \le d(i, k) + d(k, j)$ for all
+$i, j, k \in [n]$. Then $d$ is a metric of negative type on $[n]$ with
+values in $[0, 1]$ (\cref{ch:L10}). Sums over $i, j \in [n]$ are over
+ordered pairs. We restate the theorem to be proved.
+
+\begin{theorem}[ARV structure theorem; Arora, Rao and Vazirani~{\cite{arora2009expander}}, Lee]\label{L11:thm:structure}
+There are absolute constants $a, b > 0$ with the following property. Let
+$n \ge 2$, and let $v_1, \dots, v_n \in \R^n$ be unit vectors such that
+$d(i, j) = \frac14 \norm{v_i - v_j}_2^2$ satisfies the triangle inequality.
+Suppose that $\sum_{i, j \in [n]} d(i, j) \ge n^2/10$. Then there exist sets
+$A, B \subseteq [n]$ with $\abs{A} \ge an$, $\abs{B} \ge an$, and
+$d(i, j) \ge b / \sqrt{\ln n}$ for all $i \in A$ and $j \in B$. Moreover,
+such sets can be found by a randomized algorithm in expected polynomial
+time.
+\end{theorem}
+
+The theorem is a statement about well-separated sets in a squared Euclidean
+metric space in which the average distance is large. We rephrase it in
+terms of a graph on the points.
+
+\begin{definition}\label{L11:def:H}
+For $\Delta > 0$, let $H = H_\Delta$ be the directed graph with vertex set
+$[n]$ and edge set
+\[
+  E(H) = \{ (i, j) \in [n]^2 : d(i, j) \le \Delta \} .
+\]
+\end{definition}
+
+Since $d$ is symmetric and $d(i, i) = 0$, the edge set $E(H)$ is symmetric
+and contains every loop $(i, i)$.
+
+\begin{definition}\label{L11:def:separator}
+Sets $A, B \subseteq [n]$ form a \emph{vertex separator} $(A, B)$ in $H$ if
+no edge of $H$ goes from $A$ to $B$, that is,
+$E(H) \cap (A \times B) = \emptyset$. For a constant $a > 0$, a vertex
+separator is \emph{$a$-good} if $\abs{A} \cdot \abs{B} \ge a n^2$.
+\end{definition}
+
+A pair $(A, B)$ is a vertex separator in $H_\Delta$ exactly when
+$d(i, j) > \Delta$ for all $i \in A$ and $j \in B$. If it is $a$-good, then
+$\abs{A} \ge an$ and $\abs{B} \ge an$, because both sets have at most $n$
+elements. So \cref{L11:thm:structure} says that $H_\Delta$ has a good
+vertex separator for some $\Delta = \Theta(1/\sqrt{\log n})$.
+
+\subsection{A randomized algorithm for vertex separators}
+
+Fix $\Delta > 0$ and let $H = H_\Delta$.
+
+\begin{algorithm}[Vertex separator]\label{L11:alg:separator}
+Input: the vectors $v_1, \dots, v_n$ and $\Delta > 0$.
+\begin{enumerate}
+\item Sample $g \sim N(0, I_n)$ and set $y_i = \ip{g}{v_i}$ for every
+  $i \in [n]$.
+\item Let $A^0 = \{ i : y_i \le -1 \}$ and $B^0 = \{ j : y_j \ge 1 \}$.
+\item Find a maximal matching $M$ in the set of edges
+  $E(H) \cap (A^0 \times B^0)$ greedily: start with $M = \emptyset$, process
+  the pairs $(i, j) \in [n] \times [n]$ in lexicographic order, and add
+  $(i, j)$ to $M$ if it lies in $E(H) \cap (A^0 \times B^0)$ and neither
+  $i$ nor $j$ is an endpoint of an edge already in $M$.
+\item Let $V(M)$ be the set of endpoints of edges of $M$. Output
+  $A = A^0 \setminus V(M)$ and $B = B^0 \setminus V(M)$.
+\end{enumerate}
+\end{algorithm}
+
+Each $y_i$ is a standard Gaussian variable, so $\E y_i^2 = 1$, and
+$y_i - y_j = \ip{g}{v_i - v_j}$, so
+\[
+  \E (y_i - y_j)^2 = \norm{v_i - v_j}_2^2 = 4\, d(i, j) .
+\]
+The sets $A^0$, $B^0$, $A$, $B$ and the matching $M$ are random variables,
+since they are functions of the Gaussian vector $g$. The sets $A^0$ and
+$B^0$ are disjoint, and the edges of $M$ are directed from $A^0$ to $B^0$.
+In particular,
+\begin{equation}\label{L11:eq:stretch}
+  (i, j) \in M \quad\text{implies}\quad y_j - y_i \ge 2 .
+\end{equation}
+We call $i$ a \emph{tail} of $M$ if $i$ has an outgoing edge in $M$, and a
+\emph{head} of $M$ if it has an incoming edge in $M$. Since $M$ is a
+matching and $A^0 \cap B^0 = \emptyset$, no vertex is both.
+
+\begin{proposition}\label{L11:prop:separator}
+For every outcome of $g$, the pair $(A, B)$ is a vertex separator in $H$.
+\end{proposition}
+
+\begin{proof}
+Suppose that $(i, j) \in E(H) \cap (A \times B)$. Then $(i, j)$ lies in
+$E(H) \cap (A^0 \times B^0)$, and neither $i$ nor $j$ is an endpoint of an
+edge of $M$. We could add $(i, j)$ to $M$, so $M$ would not be maximal, a
+contradiction.
+\end{proof}
+
+The matching has a useful symmetry. Write $M(g)$ for the matching computed
+from $g$, and $\operatorname{rev}(M)$ for the set of reversed edges
+$\{ (j, i) : (i, j) \in M \}$.
+
+\begin{lemma}\label{L11:lem:symmetry}
+For every $g$, $M(-g) = \operatorname{rev}(M(g))$. Consequently, for every
+matching $\mu$ we have $\Pr[M = \mu] = \Pr[M = \operatorname{rev}(\mu)]$, and
+for every $i \in [n]$,
+\[
+  \Pr[i \text{ is a head of } M] = \Pr[i \text{ is a tail of } M] .
+\]
+\end{lemma}
+
+\begin{proof}
+Replacing $g$ by $-g$ replaces $y$ by $-y$, which exchanges $A^0$ and $B^0$.
+Since $E(H)$ is symmetric, the edge set
+$F = E(H) \cap (A^0 \times B^0)$ is replaced by $\operatorname{rev}(F)$. The
+processing order of the greedy algorithm is fixed in advance and does not
+depend on $y$. \added{However, the lexicographic order on
+$\operatorname{rev}(F)$ corresponds, on $F$, to the order that compares
+heads first and tails second. So we must show that the greedy algorithm
+on $F$ gives the same matching in the tail-first order (pairs $(i, j)$
+compared lexicographically) and in the head-first order (pairs compared by
+$(j, i)$). We prove this by induction on $\abs{F}$, for every set $F$ of
+pairs from a set of tails to a disjoint set of heads; for $F = \emptyset$
+both matchings are empty. Otherwise, let $t$ be the smallest tail of an edge
+of $F$, and let $u$ be the smallest head of an edge of $F$ at $t$. In the
+tail-first order, $(t, u)$ comes first, so it is taken. In the head-first
+order, an edge processed before $(t, u)$ has a head $u' < u$ (an edge with
+head $u$ and a tail smaller than $t$ does not exist, by the choice of $t$),
+so it is not incident to $u$, and it is not incident to $t$ either, because every edge at
+$t$ has its head at least $u$. Hence $t$ and $u$ are still free when
+$(t, u)$ is processed, and $(t, u)$ is taken in both orders. Let $F'$ be
+the set of edges of $F$ not incident to $t$ or $u$. In both orders, the
+edges of $F \setminus F'$ other than $(t, u)$ are rejected, and the edges of
+$F'$ are processed in the same relative order and with the same outcome as
+when the algorithm runs on $F'$ alone, because their outcome does not
+depend on $t$ and $u$. Both matchings are therefore $\{(t, u)\}$ together
+with the matching on $F'$ in the respective order, and these agree by
+induction.} Hence $M(-g) = \operatorname{rev}(M(g))$.
+
+Since $g$ and $-g$ have the same distribution,
+$\Pr[M(g) = \mu] = \Pr[M(-g) = \mu] = \Pr[M(g) = \operatorname{rev}(\mu)]$.
+A vertex $i$ is a head of $\mu$ exactly when it is a tail of
+$\operatorname{rev}(\mu)$; summing over $\mu$ gives the last claim.
+\end{proof}
+
+The next lemma says that the algorithm either finds a good vertex separator
+in expectation or produces a large matching in expectation. It rests on the
+following estimate, which is similar to the analysis of hyperplane rounding
+in \cref{ch:L04}.
+
+\begin{homework}\label{L11:hw:pair}
+Show that there is an absolute constant $c > 0$ such that for all
+$i, j \in [n]$ with \added{$d(i, j) \ge 1/20$},
+\[
+  \Pr[y_i \le -1,\ y_j \ge 1] \ge c \cdot d(i, j) .
+\]
+\end{homework}
+
+\begin{remark}\label{L11:rem:pair}
+\added{Some lower bound on $d(i, j)$ is necessary in \cref{L11:hw:pair}.
+The event requires $y_j - y_i \ge 2$, and $y_j - y_i$ is Gaussian with mean
+$0$ and variance $4 d(i, j)$. So the probability is at most
+$\Pr[N(0, 1) \ge 1/\sqrt{d(i, j)}] \le e^{-1/(2 d(i, j))}$, which is not
+$\Omega(d(i, j))$ as $d(i, j) \to 0$. The pair $(y_i, y_j)$ is Gaussian with
+unit variances and correlation $1 - 2 d(i, j)$, so the probability depends
+only on $d(i, j)$; numerically, at $d(i, j) = 1/20$ it is about
+$1.5 \cdot 10^{-7}$.}
+\end{remark}
+
+\begin{lemma}[Vertex separator or large matching]\label{L11:lem:sepmatch}
+There is an absolute constant $c' > 0$ with the following property. Suppose
+that $\sum_{i, j \in [n]} d(i, j) \ge n^2/10$, and let $\Delta > 0$. If
+$\E\, \abs{A} \abs{B} < c' n^2$, then $\E\, \abs{M} > c' n$.
+\end{lemma}
+
+\begin{proof}
+Let $c$ be the constant of \cref{L11:hw:pair}; we show that
+$c' = \added{c/40}$ works. \added{Let $P$ be the set of pairs
+$(i, j) \in [n]^2$ with $d(i, j) \ge 1/20$. There are at most $n^2$ pairs
+outside $P$, each with $d(i, j) < 1/20$, so together they contribute at
+most $n^2/20$ to $\sum_{i, j} d(i, j)$, and therefore
+$\sum_{(i, j) \in P} d(i, j) \ge n^2/10 - n^2/20 = n^2/20$.} Hence
+\[
+  \E\, \abs{A^0} \abs{B^0}
+  = \sum_{i, j \in [n]} \Pr[y_i \le -1,\ y_j \ge 1]
+  \ge \sum_{(i, j) \in P} c \cdot d(i, j)
+  \ge \added{\frac{c\, n^2}{20}} = 2 c' n^2 .
+\]
+Every edge of $M$ has one endpoint in $A^0$ and one in $B^0$, so
+$\abs{A} = \abs{A^0} - \abs{M}$ and $\abs{B} = \abs{B^0} - \abs{M}$. Since
+$\abs{A^0} + \abs{B^0} \le n$,
+\[
+  \abs{A} \abs{B}
+  = \abs{A^0} \abs{B^0} - \abs{M} \bigl(\abs{A^0} + \abs{B^0}\bigr) + \abs{M}^2
+  \ge \abs{A^0} \abs{B^0} - n \abs{M} .
+\]
+Taking expectations,
+$\E\, \abs{A} \abs{B} \ge \E\, \abs{A^0} \abs{B^0} - n\, \E\, \abs{M} \ge
+2 c' n^2 - n\, \E\, \abs{M}$. So if $\E\, \abs{A} \abs{B} < c' n^2$, then
+$n\, \E\, \abs{M} > c' n^2$, that is, $\E\, \abs{M} > c' n$.
+\end{proof}
+
+We will analyze $\E\, \abs{M}$ and prove that it is small when $\Delta$ is
+small.
+
+\subsection{The main technical lemma}
+
+\begin{lemma}[Main technical lemma]\label{L11:lem:main}
+There is an absolute constant $c_0 > 0$ such that, for every $\Delta > 0$,
+\[
+  \frac{c_0}{\Delta} \Bigl( \frac{\E\, \abs{M}}{n} \Bigr)^3
+  \le \E \max_{i, j \in [n]} (y_j - y_i)
+  \le \added{4 \sqrt{\ln(2n^2)}} .
+\]
+\end{lemma}
+
+In words, we analyze the expectation of the maximum of
+$\{ y_j - y_i : i, j \in [n] \}$. By a standard bound, stated next, this
+expectation is $O(\sqrt{\log n})$. On the other hand, we will show that if
+there is a large matching, then this expected maximum is large. The
+variables $y_j - y_i$ are jointly Gaussian, so the maximum is the maximum of
+a \emph{Gaussian process}.
+
+\begin{fact}\label{L11:fact:max}
+Let $Z_1, \dots, Z_t$ be jointly Gaussian random variables with
+$\E Z_i = 0$ and $\E Z_i^2 \le 1$ for all $i$. Then
+\[
+  \E \max_{i \le t} Z_i \le 2 \sqrt{\ln(2t)} .
+\]
+\end{fact}
+
+\begin{proof}
+\added{Let $\lambda > 0$. By Jensen's inequality and since
+$\E e^{\lambda Z_i} = e^{\lambda^2 \E Z_i^2 / 2} \le e^{\lambda^2/2}$,
+\[
+  \E \max_{i \le t} Z_i
+  \le \frac{1}{\lambda} \ln \E\, e^{\lambda \max_i Z_i}
+  \le \frac{1}{\lambda} \ln \sum_{i=1}^t \E\, e^{\lambda Z_i}
+  \le \frac{\ln t}{\lambda} + \frac{\lambda}{2} .
+\]
+With $\lambda = \sqrt{2 \ln(2t)}$ and $\ln t \le \ln(2t)$, the right side
+is at most $\sqrt{2 \ln(2t)} \le 2 \sqrt{\ln(2t)}$.}
+\end{proof}
+
+\begin{proof}[Proof of the upper bound in \cref{L11:lem:main}]
+We apply \cref{L11:fact:max} to the $n^2$ jointly Gaussian variables
+$y_j - y_i$, which have mean $0$, \added{after scaling them by $\frac12$ so
+that their variances $d(i, j)$ are at most $1$: with
+$Z_{ij} = (y_j - y_i)/2$ we get
+$\E \max_{i, j} (y_j - y_i) = 2\, \E \max_{i, j} Z_{ij} \le 4
+\sqrt{\ln(2n^2)}$.}
+\end{proof}
+
+The lower bound is proved in the next subsection. We first derive the
+structure theorem.
+
+\begin{proof}[Proof of \cref{L11:thm:structure}]
+Let $c'$ be the constant of \cref{L11:lem:sepmatch} and $c_0$ that of
+\cref{L11:lem:main}. Rearranging \cref{L11:lem:main} gives, for every
+$\Delta > 0$,
+\[
+  \E\, \abs{M} \le n \Bigl( \frac{\added{4 \sqrt{\ln(2n^2)}} \cdot \Delta}{c_0} \Bigr)^{1/3} .
+\]
+Choose \added{$\Delta = c_0 c'^3 / \bigl(4 \sqrt{\ln(2n^2)}\bigr)$}. Then the
+right side equals $c' n$, so $\E\, \abs{M} \le c' n$, and
+\cref{L11:lem:sepmatch} gives $\E\, \abs{A} \abs{B} \ge c' n^2$. Hence some
+outcome of $g$ gives sets with $\abs{A} \abs{B} \ge c' n^2$; by
+\cref{L11:prop:separator}, $(A, B)$ is a $c'$-good vertex separator in
+$H_\Delta$. So $\abs{A}, \abs{B} \ge c' n$, and $d(i, j) > \Delta$ for all
+$i \in A$ and $j \in B$. \added{Since $\ln(2n^2) \le 3 \ln n$ for $n \ge 2$,
+we have $\Delta \ge b / \sqrt{\ln n}$ with
+$b = c_0 c'^3 / (4\sqrt{3})$.}
+
+\added{For the algorithm, note that $A$ and $B$ are disjoint, so
+$\abs{A} \abs{B} \le n^2/4$. Let $q$ be the probability that
+$\abs{A} \abs{B} \ge c' n^2 / 2$. Then
+$c' n^2 \le \E\, \abs{A} \abs{B} \le q n^2/4 + c' n^2/2$, so $q \ge 2c'$.
+Repeating \cref{L11:alg:separator} with independent Gaussian vectors until
+$\abs{A} \abs{B} \ge c' n^2/2$ takes at most $1/(2c')$ runs in
+expectation, and each run takes polynomial time. The output satisfies
+$\abs{A}, \abs{B} \ge c' n/2$.} The theorem therefore holds with
+$a = c'/2$ and $b = c_0 c'^3 / (4\sqrt{3})$.
+\end{proof}
+
+\subsection{Chaining}
+
+It remains to prove the lower bound in \cref{L11:lem:main}. The idea is
+that a large matching forces some difference $y_j - y_i$ to be large. A
+matching edge $i \to j$ has $y_j - y_i \ge 2$ by \eqref{L11:eq:stretch}. We
+chain such edges together through $H$ to form long paths, as in
+\cref{L11:fig:chain}; the endpoints of a long path are then very far apart
+in $y$. We run this argument on average over all starting points.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    v/.style={circle, fill, inner sep=1.3pt}]
+  \draw[-{Stealth}] (-0.3,-0.6) -- (9.3,-0.6) node[right] {$y$};
+  \node[v, label=below:$i_0$] (a) at (0,0) {};
+  \node[v, label=below:$i_1$] (b) at (2.4,0.25) {};
+  \node[v, label=below:$i_2$] (c) at (4.8,0.45) {};
+  \node[v, label=below:$i_3$] (d) at (7.2,0.6) {};
+  \node[v] (e) at (8.8,0.75) {};
+  \draw[-{Stealth}, thick] (a) to[bend left=25] node[above] {$\ge 2$} (b);
+  \draw[-{Stealth}, thick] (b) to[bend left=25] node[above] {$\ge 2$} (c);
+  \draw[-{Stealth}, thick] (c) to[bend left=25] node[above] {$\ge 2$} (d);
+  \draw[-{Stealth}, thick, dotted] (d) -- (e);
+  \node[v] (f1) at (3.4,-0.2) {};
+  \node[v] (f2) at (5.7,-0.05) {};
+  \node[v] (f3) at (-0.7,0.5) {};
+  \draw[dashed] (b) -- (f1);
+  \draw[dashed] (c) -- (f2);
+  \draw[dashed] (a) -- (f3);
+\end{tikzpicture}
+\caption{Chaining, as a heuristic picture. Each solid arrow is an edge of
+$H$ along which $y$ increases by at least $2$, as it does along an edge of
+$M$, so the endpoints of a path of $k$ such arrows differ by at least $2k$
+in $y$. A single matching contains no two arrows with a common vertex; the
+argument chains matching edges on average over $g$. Dashed: other edges of
+$H$ at the vertices of the path. Horizontal position indicates the value of
+$y$.}
+\label{L11:fig:chain}
+\end{figure}
+
+\begin{definition}\label{L11:def:psi}
+For $k \ge 0$ and $i \in [n]$, let $H^k(i)$ be the set of vertices reachable
+from $i$ in at most $k$ steps in $H$, and let
+\[
+  Z_i^{(k)} = \max_{j \in H^k(i)} (y_j - y_i) ,
+  \qquad
+  \Psi(k) = \sum_{i=1}^n \E Z_i^{(k)} .
+\]
+\end{definition}
+
+Since $i \in H^k(i)$, we have $Z_i^{(k)} \ge 0$; since $H^0(i) = \{i\}$, we
+have $Z_i^{(0)} = 0$ and $\Psi(0) = 0$. Each $Z_i^{(k)}$ is at most
+$\max_{i, j \in [n]} (y_j - y_i)$, so
+\begin{equation}\label{L11:eq:psiupper}
+  \frac{\Psi(k)}{n} \le \E \max_{i, j \in [n]} (y_j - y_i)
+  \qquad \text{for every } k \ge 0 .
+\end{equation}
+Our goal is to prove that $\Psi(k)$ is large if $\E\, \abs{M}$ is large.
+
+\begin{lemma}[Chaining lemma]\label{L11:lem:chaining}
+There is an absolute constant $C \ge 0$ such that, for every $\Delta > 0$ and
+every integer $k \ge 0$,
+\[
+  \Psi(k + 1) \ge \Psi(k) + 4\, \E\, \abs{M}
+  - C n \max_{i \in [n],\, j \in H^{k+1}(i)} \bigl( \E (y_j - y_i)^2 \bigr)^{1/2} .
+\]
+\end{lemma}
+
+The term $4\, \E\, \abs{M}$ is large if $M$ is large on average; the last
+term is an error term, controlled by the variances of the differences
+$y_j - y_i$ within distance $k + 1$ in $H$.
+
+\begin{proof}[Proof of the lower bound in \cref{L11:lem:main}, assuming \cref{L11:lem:chaining}]
+Let $j \in H^{k+1}(i)$, and let $i = i_0, i_1, \dots, i_l = j$ with
+$l \le k + 1$ be a path in $H$. Each step has $d(i_{s-1}, i_s) \le \Delta$,
+so the triangle inequality for $d$ (the squared triangle inequality for the
+vectors) gives $d(i, j) \le \added{(k + 1)} \Delta$. \added{Hence
+\[
+  \E (y_i - y_j)^2 = 4\, d(i, j) \le 4 (k + 1) \Delta ,
+\]
+and \cref{L11:lem:chaining} gives
+\[
+  \Psi(k + 1) \ge \Psi(k) + 4\, \E\, \abs{M} - 2 C n \sqrt{(k + 1) \Delta} .
+\]}
+We may assume $C > 0$, by increasing $C$ if necessary. Write
+$\mu = \E\, \abs{M} / n$, and let
+\[
+  k_0 = \frac{1}{4 C^2} \cdot \frac{\mu^2}{\Delta} .
+\]
+\added{For every integer $k \ge 0$ with $k + 1 \le k_0$ we have
+$2 C n \sqrt{(k + 1) \Delta} \le 2 C n \sqrt{k_0 \Delta} = n \mu =
+\E\, \abs{M}$, so $\Psi(k + 1) \ge \Psi(k) + 3\, \E\, \abs{M}$.}
+
+\added{Suppose first that $k_0 \ge 1$, and let $K = \lfloor k_0 \rfloor$,
+so that $K \ge k_0/2$. Since $\Psi(0) = 0$, applying this for
+$k = 0, 1, \dots, K - 1$ gives $\Psi(K) \ge 3 K\, \E\, \abs{M}$, and
+so, by \eqref{L11:eq:psiupper},
+\[
+  \E \max_{i, j \in [n]} (y_j - y_i) \ge \frac{\Psi(K)}{n}
+  \ge \frac32 k_0 \mu
+  = \frac{3}{8 C^2} \cdot \frac{\mu^3}{\Delta}
+  \ge \frac{1}{8 C^2} \cdot \frac{\mu^3}{\Delta} .
+\]}
+\added{Suppose next that $k_0 < 1$. Then
+$\frac{1}{8C^2} \mu^3 / \Delta = k_0 \mu / 2 < \mu / 2$. On the other hand,
+$\abs{M} \le n/2$, so $\Pr[M \ne \emptyset] \ge 2 \E\, \abs{M} / n = 2 \mu$;
+when $M \ne \emptyset$ the maximum of $y_j - y_i$ is at least $2$ by
+\eqref{L11:eq:stretch}, and it is never negative. Hence
+$\E \max_{i, j} (y_j - y_i) \ge 4 \mu \ge \frac{1}{8C^2} \mu^3 / \Delta$.}
+In both cases the lower bound in \cref{L11:lem:main} holds with
+$c_0 = 1/(8 C^2)$.
+\end{proof}
+
+The proof of the chaining lemma uses a concentration property of the
+maximum of Gaussian variables.
+
+\begin{fact}[Borell~{\cite{borell1975brunn}}; Sudakov and Tsirelson~{\cite{sudakov1978extremal}}]\label{L11:fact:borell}
+There is an absolute constant $C_B$ such that, for all jointly Gaussian
+random variables $Z_1, \dots, Z_t$ with mean $0$,
+\[
+  \operatorname{Var}\bigl[ \max\{Z_1, \dots, Z_t\} \bigr]
+  \le C_B \cdot \max\bigl\{ \operatorname{Var}(Z_1), \dots, \operatorname{Var}(Z_t) \bigr\} .
+\]
+\end{fact}
+
+This is a consequence of Borell's inequality, which can be proved by
+concentration of Lipschitz functions of Gaussian vectors; we do not prove
+it here.
+
+\begin{proof}[Proof of \cref{L11:lem:chaining}]
+Fix $k \ge 0$, write $Z_i = Z_i^{(k)}$ and $Z_i' = Z_i^{(k+1)}$, and let
+\[
+  \sigma = \max_{i \in [n],\, j \in H^{k+1}(i)} \bigl( \E (y_j - y_i)^2 \bigr)^{1/2} .
+\]
+
+\paragraph{Step 1: inequalities for a fixed outcome.}
+For every edge $(i, j) \in E(H)$,
+\begin{equation}\label{L11:eq:chain}
+  Z_i' \ge Z_j + y_j - y_i .
+\end{equation}
+Indeed, for every $r \in H^{\added{k}}(j)$ there is a path of length at most $k + 1$
+from $i$ to $r$, through $j$, so $r \in H^{k+1}(i)$ and
+$Z_i' \ge y_r - y_i = (y_r - y_j) + (y_j - y_i)$; maximizing over $r$ gives
+\eqref{L11:eq:chain}. Applying \eqref{L11:eq:chain} to the edges of $M$ and
+using \eqref{L11:eq:stretch},
+\[
+  Z_i' \ge Z_j + 2 \qquad \text{for every } (i, j) \in M .
+\]
+For the vertices not covered by $M$ we use the \emph{fluff inequalities}
+\[
+  \tfrac12 Z_i' \ge \tfrac12 Z_i \qquad \text{for every } i \notin V(M) ,
+\]
+which hold because $H^k(i) \subseteq H^{k+1}(i)$. Equivalently, we may pair
+up the uncovered vertices by an arbitrary matching $N$ of \emph{fluff edges}
+and add the two inequalities of each pair, obtaining
+$\frac12 Z_i' + \frac12 Z_j' \ge \frac12 Z_i + \frac12 Z_j$ for
+$(i, j) \in N$; when the number of uncovered vertices is odd, one of them
+keeps its own inequality. Define
+\[
+  L_i = \begin{cases}
+    1 & \text{if $i$ is a tail of $M$,} \\
+    \frac12 & \text{if $i \notin V(M)$,} \\
+    0 & \text{if $i$ is a head of $M$,}
+  \end{cases}
+  \qquad
+  R_i = \begin{cases}
+    1 & \text{if $i$ is a head of $M$,} \\
+    \frac12 & \text{if $i \notin V(M)$,} \\
+    0 & \text{if $i$ is a tail of $M$.}
+  \end{cases}
+\]
+Adding all the inequalities above gives
+\[
+  \sum_{i=1}^n L_i Z_i' \ge \sum_{j=1}^n R_j Z_j + 2 \abs{M} ,
+\]
+and taking expectations,
+\begin{equation}\label{L11:eq:sum}
+  \sum_{i=1}^n \E [L_i Z_i'] \ge \sum_{j=1}^n \E [R_j Z_j] + 2\, \E\, \abs{M} .
+\end{equation}
+
+\paragraph{Step 2: removing the weights.}
+We would like to replace $\E [L_i Z_i']$ by $\E L_i \cdot \E Z_i'$, and
+$\E [R_j Z_j]$ by $\E R_j \cdot \E Z_j$. By \cref{L11:lem:symmetry},
+$\Pr[i \text{ is a head}] = \Pr[i \text{ is a tail}]$, so
+\[
+  \E L_i = \Pr[i \text{ is a tail}] + \tfrac12 \bigl(1 - \Pr[i \text{ is a tail}] - \Pr[i \text{ is a head}]\bigr) = \tfrac12 ,
+\]
+and likewise $\E R_i = \frac12$. The error incurred by the replacement is a
+covariance, which we bound by the Cauchy--Schwarz inequality:
+\[
+  \bigl| \E [L_i Z_i'] - \E Z_i' \cdot \E L_i \bigr|
+  = \bigl| \E \bigl[ (Z_i' - \E Z_i') (L_i - \E L_i) \bigr] \bigr|
+  \le \sqrt{\E (Z_i' - \E Z_i')^2} \cdot \sqrt{\E (L_i - \E L_i)^2} .
+\]
+Since $L_i \in [0, 1]$, the second factor is at most $1$. The variable
+$Z_i'$ is the maximum of the jointly Gaussian variables $y_j - y_i$ with
+$j \in H^{k+1}(i)$, which have mean $0$. By \cref{L11:fact:borell},
+\[
+  \E (Z_i' - \E Z_i')^2
+  \le C_B \max_{j \in \added{H^{k+1}(i)}} \E (y_j - y_i)^2
+  \le C_B \sigma^2 .
+\]
+Hence $\abs{\E [L_i Z_i'] - \frac12 \E Z_i'} \le \sqrt{C_B}\, \sigma$.
+Similarly, since $H^k(j) \subseteq H^{k+1}(j)$,
+$\abs{\E [R_j Z_j] - \frac12 \E Z_j} \le \sqrt{C_B}\, \sigma$.
+
+\paragraph{Step 3: conclusion.}
+Inserting these bounds into \eqref{L11:eq:sum} gives
+\[
+  \frac12 \Psi(k + 1) + n \sqrt{C_B}\, \sigma
+  \ge \frac12 \Psi(k) - n \sqrt{C_B}\, \sigma + 2\, \E\, \abs{M} ,
+\]
+that is,
+$\Psi(k + 1) \ge \Psi(k) + 4\, \E\, \abs{M} - 4 \sqrt{C_B}\, n \sigma$. This
+is the claim with $C = 4 \sqrt{C_B}$.
+\end{proof}
+
+With the chaining lemma, the proof of \cref{L11:lem:main}, and hence of the
+structure theorem \cref{L11:thm:structure}, is complete.

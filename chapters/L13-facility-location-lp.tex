@@ -1,0 +1,458 @@
+\section{LP Rounding Algorithms for Facility Location}\label{ch:L13}
+\chaptersource{Lecture of September 29, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+\Cref{ch:L12} analyzed local search for $k$-median, which gives a constant
+factor approximation; local search also gives a constant factor for
+facility location. This lecture turns to linear programming for facility
+location. LP-based algorithms do better, are more versatile, and compare
+the solution with the value of the LP relaxation rather than with the
+optimal integer solution. We write the LP relaxation and its dual, recall
+the facts about LP duality that we need, and use an optimal pair of primal
+and dual solutions to round: the dual values tell each client how far it
+may travel. A deterministic clustering gives a $4$-approximation, and a
+randomized version of the same clustering gives $2 + 2/e$; Sections~4.5
+and~5.8 of \cite{williamson2011design} cover these algorithms.
+
+\subsection{The linear program}
+
+We focus on facility location (\cref{L12:def:problems}): we are given a
+finite metric space $(V, d)$, clients $C \subseteq V$ and facility costs
+$f_i \ge 0$, and we open a nonempty set $F \subseteq V$ minimizing
+$\operatorname{cost}(F) = \sum_{i \in F} f_i + \sum_{j \in C} d(j, F)$.
+Throughout, $i$ denotes a potential facility, $j$ a client, and
+$d_{ij} \coloneqq d(i, j)$.
+
+One approach is to cast facility location as set cover, where a set
+consists of a center together with a subset of clients that it serves.
+
+\begin{homework}\label{L13:hw:setcover}
+For each $i \in V$ and each nonempty $S \subseteq C$, let the set $S$ with
+center $i$ have cost $f_i + \sum_{j \in S} d_{ij}$. Show that the optimal
+value of this set cover instance (with elements $C$) equals
+$\mathrm{OPT}$, and that the greedy algorithm for weighted set cover
+(\cref{ch:L02}) can be run on this exponentially large instance in
+polynomial time. Conclude that it gives an $O(\log n)$-approximation for
+facility location.
+\end{homework}
+
+We can do better. As in \cref{ch:L02}, we write a linear program and round
+it. The variable $y_i$ indicates that facility $i$ is open, and $x_{ij}$
+indicates that client $j$ is served by facility $i$:
+\begin{equation}\label{L13:eq:lp}
+\begin{aligned}
+  \text{minimize}\quad & \sum_{i \in V} f_i y_i
+    + \sum_{i \in V} \sum_{j \in C} d_{ij} x_{ij} \\
+  \text{subject to}\quad & \sum_{i \in V} x_{ij} = 1
+    && \text{for all } j \in C, \\
+  & x_{ij} \le y_i && \text{for all } i \in V,\ j \in C, \\
+  & x_{ij} \ge 0,\ y_i \ge 0 && \text{for all } i \in V,\ j \in C .
+\end{aligned}
+\end{equation}
+We write $\mathrm{LP}$ for its optimal value.
+
+\begin{lemma}\label{L13:lem:ilp}
+The integer program obtained from \eqref{L13:eq:lp} by requiring
+$x_{ij}, y_i \in \{0, 1\}$ is an exact formulation of facility location:
+its optimal value is $\mathrm{OPT}$. Consequently,
+$\mathrm{LP} \le \mathrm{OPT}$.
+\end{lemma}
+
+\begin{proof}
+\added{Given $F$, set $y_i = 1$ exactly for $i \in F$ and $x_{ij} = 1$
+exactly when $i$ is a chosen nearest facility of $F$ to $j$; this is
+feasible with objective value $\operatorname{cost}(F)$. Conversely, given a
+feasible integral $(x, y)$, let $F = \{i : y_i = 1\}$, which is nonempty
+because each client has some $x_{ij} = 1 \le y_i$. Each client $j$ has
+exactly one $i$ with $x_{ij} = 1$, and this $i$ lies in $F$, so the
+objective value is at least $\sum_{i \in F} f_i + \sum_j d(j, F) =
+\operatorname{cost}(F)$. The LP is a relaxation of the integer program, so
+$\mathrm{LP} \le \mathrm{OPT}$.}
+\end{proof}
+
+LP rounding gives constant factor approximations with respect to
+$\mathrm{LP}$: one can round an optimal solution of \eqref{L13:eq:lp} to a
+set $F \subseteq V$ with $\operatorname{cost}(F) \le c \cdot \mathrm{LP}$
+for a constant $c$. The best constant known, as of 2021, is
+$c = 1.488$, due to Li~\cite{li2013approximation}. In the other direction,
+the integrality gap of \eqref{L13:eq:lp} is at least $1.463$; we state this
+without proof. The remaining gap is small, but our focus is on the
+algorithmic ideas, not on the numerical values.
+
+\subsection{LP duality}
+
+The earlier applications of linear programming did not use the dual
+program, but it carries a lot of information. The dual of
+\eqref{L13:eq:lp} has a variable $\alpha_j$ for each client, from the
+constraint $\sum_i x_{ij} = 1$, and a variable $\beta_{ij}$ for each pair of
+a facility and a client, from the constraint $x_{ij} \le y_i$:
+\begin{equation}\label{L13:eq:dual}
+\begin{aligned}
+  \text{maximize}\quad & \sum_{j \in C} \alpha_j \\
+  \text{subject to}\quad & \alpha_j - \beta_{ij} \le d_{ij}
+    && \text{for all } i \in V,\ j \in C, \\
+  & \sum_{j \in C} \beta_{ij} \le f_i && \text{for all } i \in V, \\
+  & \beta_{ij} \ge 0 && \text{for all } i \in V,\ j \in C ,
+\end{aligned}
+\end{equation}
+with $\alpha_j$ unconstrained in sign. Since this is a maximization problem
+and $\alpha_j$ appears only in the constraints
+$\alpha_j \le d_{ij} + \beta_{ij}$, an optimal solution may take
+$\alpha_j = \min_{i \in V} (d_{ij} + \beta_{ij})$, which is nonnegative.
+\Cref{ch:L14} interprets this program in detail. Here we recall the basic
+facts about LP duality, for a matrix $A \in \R^{m \times n}$ and vectors
+$b \in \R^m$, $c \in \R^n$:
+\begin{equation}\label{L13:eq:pd}
+  \text{(P)}\quad \min\ \{c^{\top} x : Ax \ge b,\ x \ge 0\},
+  \qquad
+  \text{(D)}\quad \max\ \{b^{\top} u : A^{\top} u \le c,\ u \ge 0\} .
+\end{equation}
+
+\begin{theorem}[Weak duality]\label{L13:thm:weak}
+If $x$ is feasible for (P) and $u$ is feasible for (D), then
+$c^{\top} x \ge b^{\top} u$.
+\end{theorem}
+
+\begin{proof}
+We have
+\begin{align*}
+  c^{\top} x &\ge (A^{\top} u)^{\top} x
+    && \text{since $A^{\top} u \le c$ and $x \ge 0$} \\
+  &= u^{\top} A x \\
+  &\ge u^{\top} b
+    && \text{since $Ax \ge b$ and $u \ge 0$.} \qedhere
+\end{align*}
+\end{proof}
+
+\begin{theorem}[Strong duality]\label{L13:thm:strong}
+If (P) and (D) both have feasible solutions, then both have optimal
+solutions $x^*$ and $u^*$, and $c^{\top} x^* = b^{\top} u^*$.
+\end{theorem}
+
+We do not prove this here; see, for example,
+\cite{schrijver1986theory,matousek2007understanding}.
+
+\begin{corollary}[Complementary slackness]\label{L13:cor:cs}
+If $x^*$ and $u^*$ are optimal solutions of (P) and (D), then
+\[
+  (x^*)^{\top} (c - A^{\top} u^*) = 0
+  \qquad\text{and}\qquad
+  (u^*)^{\top} (A x^* - b) = 0 .
+\]
+\end{corollary}
+
+\begin{proof}
+By \cref{L13:thm:strong}, $c^{\top} x^* = b^{\top} u^*$, so both
+inequalities in the proof of \cref{L13:thm:weak} are equalities.
+\end{proof}
+
+Both products are sums of nonnegative terms, so every term vanishes. In
+other words, if a dual variable is nonzero, then the corresponding primal
+constraint is tight; and if a primal variable is nonzero, then the
+corresponding dual constraint is tight. A nonzero dual variable thus marks
+an important constraint. For facility location, this gives the following.
+
+\begin{lemma}\label{L13:lem:cs}
+Let $(x, y)$ be an optimal solution of \eqref{L13:eq:lp} and
+$(\alpha, \beta)$ an optimal solution of \eqref{L13:eq:dual}. Then
+$\sum_{j \in C} \alpha_j = \mathrm{LP}$, and for all $i \in V$ and
+$j \in C$,
+\[
+  x_{ij} > 0 \quad\text{implies}\quad \alpha_j = \beta_{ij} + d_{ij} .
+\]
+\end{lemma}
+
+\begin{proof}
+\added{For feasible solutions of the two programs, using
+$\sum_i x_{ij} = 1$ in the first step,
+\begin{align*}
+  \sum_{j} \alpha_j = \sum_{i, j} \alpha_j x_{ij}
+  &\le \sum_{i, j} (d_{ij} + \beta_{ij}) x_{ij}
+    && \text{since } \alpha_j \le d_{ij} + \beta_{ij},\ x_{ij} \ge 0 \\
+  &\le \sum_{i, j} d_{ij} x_{ij} + \sum_i y_i \sum_j \beta_{ij}
+    && \text{since } x_{ij} \le y_i,\ \beta_{ij} \ge 0 \\
+  &\le \sum_{i, j} d_{ij} x_{ij} + \sum_i f_i y_i
+    && \text{since } \textstyle\sum_j \beta_{ij} \le f_i,\ y_i \ge 0 .
+\end{align*}
+Both programs are feasible (open one facility and assign every client to
+it; take $\alpha = 0$ and $\beta = 0$), and \cref{L13:thm:strong} applies
+to them after the standard rewriting of each equality constraint as two
+inequalities. So for optimal solutions the two ends of the chain agree,
+which proves the first claim, and every inequality is an equality. The
+first inequality is a sum of the nonnegative terms
+$x_{ij}(d_{ij} + \beta_{ij} - \alpha_j)$, so each of them vanishes.}
+\end{proof}
+
+Weak duality has a further consequence. For every feasible dual solution,
+\[
+  \sum_{j \in C} \alpha_j
+  \le \text{(optimal dual value)}
+  \le \mathrm{LP}
+  \le \mathrm{OPT} ,
+\]
+where the middle inequality is weak duality and the last one holds because
+the LP is a relaxation (\cref{L13:lem:ilp}). Hence if an algorithm finds a
+solution of cost at most $\rho \cdot \sum_j \alpha_j$ for some feasible
+dual solution, it is a $\rho$-approximation. The dual is an accounting
+device. It therefore suffices to construct a solution to facility location
+together with a dual solution such that the cost is at most a constant
+times the dual value.
+
+\subsection{Clustering and a deterministic 4-approximation}
+
+Fix an optimal solution $(x, y)$ of \eqref{L13:eq:lp} and an optimal
+solution $(\alpha, \beta)$ of \eqref{L13:eq:dual}, so that
+$\sum_j \alpha_j = \mathrm{LP}$ by \cref{L13:lem:cs}.
+
+\begin{definition}\label{L13:def:cluster}
+The \emph{cluster} of a client $j \in C$ is
+$N(j) \coloneqq \{i \in V : x_{ij} > 0\}$, the set of facilities to which
+the LP sends $j$ fractionally.
+\end{definition}
+
+Each cluster is nonempty, since $\sum_i x_{ij} = 1$. By \cref{L13:lem:cs}
+and $\beta \ge 0$,
+\begin{equation}\label{L13:eq:closeby}
+  d_{ij} \le \alpha_j \qquad \text{for every } j \in C \text{ and } i \in N(j) :
+\end{equation}
+the connection cost of $j$ to any facility of its cluster is at most the
+dual contribution of $j$. A natural idea is to open the cheapest facility
+of each cluster and send its client there. For disjoint clusters this works
+well.
+
+\begin{lemma}\label{L13:lem:disjoint}
+Let $C' \subseteq C$ be a set of clients whose clusters are pairwise
+disjoint, and for $j \in C'$ let $i(j)$ be a facility of least cost in
+$N(j)$. Then
+\[
+  \sum_{j \in C'} f_{i(j)} \le \sum_{i \in V} f_i y_i
+  \qquad\text{and}\qquad
+  d_{i(j) j} \le \alpha_j \text{ for every } j \in C' .
+\]
+\end{lemma}
+
+\begin{proof}
+For $j \in C'$,
+\[
+  f_{i(j)} \le \sum_{i \in N(j)} f_i x_{ij} \le \sum_{i \in N(j)} f_i y_i ,
+\]
+where the first inequality holds because a minimum is at most a weighted
+average (the weights $x_{ij}$, $i \in N(j)$, sum to $1$), and the second
+because $x_{ij} \le y_i$. The right side is the LP's facility cost inside
+the cluster $N(j)$. Since the clusters are disjoint, summing over
+$j \in C'$ gives at most $\sum_i f_i y_i$. The second claim is
+\eqref{L13:eq:closeby}.
+\end{proof}
+
+When clusters overlap, we pick a family of pairwise disjoint clusters of
+small radius, open the cheapest facility in each selected cluster, and show
+that the clients of the unselected clusters can be rerouted to these open
+facilities at small cost. Small radius means small $\alpha_j$, by
+\eqref{L13:eq:closeby}.
+
+\begin{algorithm}[Deterministic clustering]\label{L13:alg:cluster}
+\leavevmode
+\begin{enumerate}
+  \item Solve \eqref{L13:eq:lp} and \eqref{L13:eq:dual} optimally.
+  \item Order the clients so that
+    $\alpha_{j_1} \le \alpha_{j_2} \le \dots \le \alpha_{j_{\abs{C}}}$.
+  \item Set $S = \emptyset$. For $t = 1, \dots, \abs{C}$: if $N(j_t)$ is
+    disjoint from $N(j')$ for every $j' \in S$, add $j_t$ to $S$.
+  \item Open $F = \{i(j) : j \in S\}$, where $i(j)$ is a facility of least
+    cost in $N(j)$.
+\end{enumerate}
+\end{algorithm}
+
+\begin{theorem}\label{L13:thm:four}
+The set $F$ of \cref{L13:alg:cluster} satisfies
+\[
+  \operatorname{cost}(F) \le \sum_{i \in V} f_i y_i + 3 \sum_{j \in C} \alpha_j
+  \le 4 \cdot \mathrm{LP} \le 4 \cdot \mathrm{OPT} .
+\]
+\end{theorem}
+
+\begin{proof}
+\emph{Facility cost.} The clusters $N(j)$, $j \in S$, are pairwise disjoint
+by construction, so the facilities $i(j)$ are distinct, and
+\begin{align*}
+  \sum_{i \in F} f_i = \sum_{j \in S} \min_{i \in N(j)} f_i
+  &\le \sum_{j \in S} \sum_{i \in N(j)} f_i x_{ij}
+    && \text{since a minimum is at most an average} \\
+  &\le \added{\sum_{j \in S} \sum_{i \in N(j)} f_i y_i}
+    && \added{\text{since } x_{ij} \le y_i} \\
+  &\le \added{\sum_{i \in V} f_i y_i}
+    && \text{since the clusters are disjoint} \\
+  &\le \mathrm{LP} .
+\end{align*}
+
+\emph{Connection cost of the cluster centers.} For $j \in S$, the facility
+$i(j) \in N(j)$ is open, so $d(j, F) \le d_{i(j) j} \le \alpha_j$ by
+\eqref{L13:eq:closeby}.
+
+\emph{Connection cost of the other clients.} Let $j \notin S$. When $j$ was
+considered, $N(j)$ met $N(j')$ for some $j'$ already in $S$; let $i$ lie in
+$N(j) \cap N(j')$, and recall that $i(j') \in N(j')$ is open (see
+\cref{L13:fig:clusters}). Since $j'$ came earlier in the order,
+$\alpha_{j'} \le \alpha_j$. Then
+\begin{align*}
+  d(j, F) \le d(j, i(j'))
+  &\le d(j, i) + d(i, j') + d(j', i(j'))
+    && \text{by the triangle inequality} \\
+  &\le \alpha_j + \alpha_{j'} + \alpha_{j'}
+    && \text{by \eqref{L13:eq:closeby}} \\
+  &\le 3 \alpha_j
+    && \text{by the sorted order.}
+\end{align*}
+
+Adding up, the connection cost is at most
+$3 \sum_j \alpha_j = 3 \cdot \mathrm{LP}$, and the facility cost is at most
+$\sum_i f_i y_i \le \mathrm{LP}$. Finally, $\mathrm{LP} \le \mathrm{OPT}$ by
+\cref{L13:lem:ilp}.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    fac/.style={draw, thick, minimum size=6pt, inner sep=0pt},
+    cli/.style={circle, fill, inner sep=1.3pt}]
+  \draw (0, 0) circle (1.6);
+  \draw (2.3, 0) circle (1.6);
+  \node at (-1.55, 1.55) {$N(j')$};
+  \node at (3.85, 1.55) {$N(j)$};
+  \node[cli] (jp) at (-0.2, -0.5) {};
+  \node[below] at (jp) {$j'$};
+  \node[cli] (j) at (2.6, -0.4) {};
+  \node[below] at (j) {$j$};
+  \node[fac] (i) at (1.15, 0.45) {};
+  \node[above] at (i.north) {$i$};
+  \node[fac] (ip) at (-0.7, 0.45) {};
+  \node[above] at (ip.north) {$i(j')$};
+  \draw[densely dashed] (j) -- (i) -- (jp) -- (ip);
+\end{tikzpicture}
+\caption{Rerouting a client $j \notin S$ in \cref{L13:thm:four}. Its
+cluster meets the cluster of an earlier center $j' \in S$ in a facility
+$i$, and $j$ travels to the open facility $i(j')$ along the dashed path, of
+length at most $\alpha_j + 2\alpha_{j'} \le 3 \alpha_j$.}
+\label{L13:fig:clusters}
+\end{figure}
+
+\begin{remark}\label{L13:rem:moral}
+The properties of the dual solution and its relation to the primal one
+gave a quick approximation algorithm for facility location. The rounding
+is deterministic. The clustering keeps the facility opening cost small,
+and the triangle inequality keeps the connection cost of the clients that
+are not cluster centers small.
+\end{remark}
+
+\subsection{Randomized rounding}
+
+\Cref{L13:thm:four} shows that the integrality gap of \eqref{L13:eq:lp} is
+at most $4$. Randomized rounding improves this. \added{We may assume that
+$y_i \le 1$ for all $i$: replacing $y_i$ by $\min\{y_i, 1\}$ keeps
+\eqref{L13:eq:lp} feasible (since $x_{ij} \le 1$) and does not increase the
+cost, so the solution stays optimal.}
+
+\begin{algorithm}[Randomized clustering]\label{L13:alg:random}
+Compute the set $S$ of cluster centers as in \cref{L13:alg:cluster}. Then
+open facilities as follows, with all random choices independent.
+\begin{enumerate}
+  \item For each $j \in S$, open exactly one facility of $N(j)$, choosing
+    $i \in N(j)$ with probability $x_{ij}$.
+  \item For each $i \in V$, open $i$ with probability
+    $y_i - \sum_{j \in S} x_{ij}$.
+\end{enumerate}
+\end{algorithm}
+
+The probabilities in step~1 sum to $1$. Those in step~2 lie in $[0, 1]$:
+since the clusters of $S$ are disjoint, at most one $j \in S$ has
+$x_{ij} > 0$, and $x_{ij} \le y_i \le 1$.
+
+\begin{lemma}\label{L13:lem:randfac}
+The expected facility cost of \cref{L13:alg:random} is at most
+\added{$\sum_{i \in V} f_i y_i$}, which is at most $\mathrm{LP}$.
+\end{lemma}
+
+\begin{proof}
+By the union bound over the two steps, facility $i$ is open with
+probability at most $\sum_{j \in S} x_{ij} + (y_i - \sum_{j \in S} x_{ij}) =
+y_i$. By linearity of expectation, the expected facility cost is at most
+\[
+  \sum_{j \in S} \sum_{i \in N(j)} f_i x_{ij}
+  \added{{} + \sum_{i \in V} f_i \Bigl(y_i - \sum_{j \in S} x_{ij}\Bigr)}
+  = \sum_{i \in V} f_i y_i
+  \le \mathrm{LP} . \qedhere
+\]
+\end{proof}
+
+As before, every cluster center $j \in S$ has an open facility in $N(j)$,
+at distance at most $\alpha_j$, its dual contribution. A client $j \notin S$
+has a cluster that meets the cluster of an earlier center $j' \in S$, with
+$\alpha_{j'} \le \alpha_j$. If some facility of $N(j)$ is open, $j$ goes
+there, at distance at most $\alpha_j$; otherwise it goes to the open
+facility of $N(j')$, at distance at most $3 \alpha_j$ as in
+\cref{L13:thm:four}. The first case is likely.
+
+\begin{lemma}\label{L13:lem:hit}
+For every client $j$, the probability that \cref{L13:alg:random} opens some
+facility of $N(j)$ is at least $1 - 1/e$.
+\end{lemma}
+
+\begin{proof}
+\added{No facility of $N(j)$ is open exactly when, for each $j' \in S$, the
+facility chosen in $N(j')$ lies outside $N(j)$, and no $i \in N(j)$ is
+opened in step~2. These events, one for each $j' \in S$ and one for each
+$i \in N(j)$, are independent. The event for $j'$ has probability
+$1 - \sum_{i \in N(j) \cap N(j')} x_{ij'}$, and the event for $i$ has
+probability $1 - (y_i - \sum_{j' \in S} x_{ij'})$. Using
+$1 - z \le e^{-z}$ for each factor of the product, we get
+\begin{align*}
+  \Pr[\text{no facility of } N(j) \text{ is open}]
+  &\le \exp\Bigl( - \sum_{j' \in S} \sum_{i \in N(j) \cap N(j')} x_{ij'}
+    - \sum_{i \in N(j)} \Bigl(y_i - \sum_{j' \in S} x_{ij'}\Bigr) \Bigr) \\
+  &= \exp\Bigl( - \sum_{i \in N(j)} y_i \Bigr)
+  \le \exp\Bigl( - \sum_{i \in N(j)} x_{ij} \Bigr) = e^{-1} ,
+\end{align*}
+where the equality holds because $x_{ij'} = 0$ for $i \notin N(j')$.}
+\end{proof}
+
+\begin{lemma}\label{L13:lem:randconn}
+For every client $j$, the expected connection cost of $j$ is at most
+$(1 + 2/e)\, \alpha_j$.
+\end{lemma}
+
+\begin{proof}
+If $j \in S$, its connection cost is always at most $\alpha_j$. Let
+$j \notin S$, and let $E$ be the event that some facility of $N(j)$ is
+open. On $E$, the connection cost is at most $\alpha_j$ by
+\eqref{L13:eq:closeby}; otherwise it is at most $3\alpha_j$. Since
+$\alpha_j \ge 0$ and $\Pr[E] \ge 1 - 1/e$ by \cref{L13:lem:hit},
+\[
+  \E[d(j, F)] \le \alpha_j \Pr[E] + 3 \alpha_j (1 - \Pr[E])
+  = 3\alpha_j - 2\alpha_j \Pr[E]
+  \le \Bigl(1 + \frac{2}{e}\Bigr) \alpha_j . \qedhere
+\]
+\end{proof}
+
+\begin{theorem}\label{L13:thm:random}
+The expected cost of the solution of \cref{L13:alg:random} is at most
+\[
+  \sum_{i \in V} f_i y_i + \Bigl(1 + \frac{2}{e}\Bigr) \sum_{j \in C} \alpha_j
+  \le \Bigl(2 + \frac{2}{e}\Bigr) \mathrm{LP} .
+\]
+In particular, the integrality gap of \eqref{L13:eq:lp} is at most
+$2 + 2/e < 2.74$.
+\end{theorem}
+
+\begin{proof}
+The bound follows from \cref{L13:lem:randfac,L13:lem:randconn} and
+$\sum_j \alpha_j = \mathrm{LP}$: the facility cost contributes at most
+$1 \cdot \mathrm{LP}$ and the connection cost at most
+$(1 + 2/e) \cdot \mathrm{LP}$. Some outcome costs at most the expectation,
+which bounds the integrality gap.
+\end{proof}
+
+With more care, one can avoid losing the additive $1 \cdot \mathrm{LP}$ for
+the facility cost and obtain a $(1 + 2/e)$-approximation, by choosing the
+cluster centers differently; see Section~5.8 of
+\cite{williamson2011design} and Chudak and Shmoys~\cite{chudak2003improved}.
+There are more ideas of this kind. \Cref{ch:L14} uses duality differently,
+building primal and dual solutions together, without solving the LP.

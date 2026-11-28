@@ -1,0 +1,560 @@
+\section{Hardness for Facility Location; Primal-Dual Algorithms}\label{ch:L14}
+\chaptersource{Lecture of October 1, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+The first of this lecture's two parts reduces max-coverage
+(\cref{ch:L03}) to facility location, following Guha and
+Khuller~\cite{guha1999greedy}, and shows that facility location is hard to
+approximate within any factor smaller than about $1.463$. This nearly
+matches the best known algorithms (\cref{ch:L13}). The second part
+introduces the primal-dual method. Where \cref{ch:L13} solved the LP and its
+dual and then rounded, a primal-dual algorithm builds an integral primal
+solution and a feasible dual solution together, by hand, and pays for the
+first with the second. We warm up with weighted vertex cover and then give
+the $3$-approximation of Jain and Vazirani~\cite{jain2001approximation} for
+facility location (Sections~7.6 and~7.7 of \cite{williamson2011design}),
+whose stronger guarantee also leads to algorithms for $k$-median.
+
+Facility location is as in \cref{L12:def:problems}: a finite metric space
+$(V, d)$, clients $C \subseteq V$, facility costs $f_i \ge 0$, and
+$\operatorname{cost}(F) = \sum_{i \in F} f_i + \sum_{j \in C} d(j, F)$ for a
+nonempty $F \subseteq V$. We write $d_{ij} = d(i, j)$.
+
+\subsection{Hardness of facility location}
+
+We start from the hardness of max-coverage. For $\varepsilon > 0$, the
+\emph{$1$-vs-$(1 - 1/e + \varepsilon)$ problem for max-coverage} is the
+following decision problem. We are given a universe $U$ with
+$\abs{U} = n$, sets $S_1, \dots, S_m \subseteq U$, and an integer $k \ge 1$,
+and we must distinguish YES instances, in which some $k$ of the sets cover
+$U$, from NO instances, in which every $k$ of the sets cover at most
+$(1 - 1/e + \varepsilon) n$ elements.
+
+\begin{fact}[Feige~{\cite{feige1998threshold}}]\label{L14:fact:feige}
+For every $\varepsilon > 0$, the $1$-vs-$(1 - 1/e + \varepsilon)$ problem
+for max-coverage is NP-hard.
+\end{fact}
+
+\Cref{ch:L03} proves the weaker statement with $3/4 + \varepsilon$ in place
+of $1 - 1/e + \varepsilon$. We use \cref{L14:fact:feige} to show that a
+similar gap problem for facility location is hard. That is, we give a map
+from max-coverage instances to facility location instances, sketched in
+\cref{L14:fig:gapmap}, which sends YES instances to instances of cost at
+most $n + fk$ and NO instances, in a strong sense made precise below, to
+instances of cost at least roughly $1.463\,(n + fk)$. This shows that approximating facility location within
+$1.463$ is hard as well.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small}]
+  \draw (0, 0) ellipse (1.5 and 1.6);
+  \draw (-1.45, 0.4) -- (1.45, 0.4);
+  \draw (-1.45, -0.4) -- (1.45, -0.4);
+  \node at (0, 0.95) {$1$};
+  \node at (0, -0.95) {$\le 1 - \frac{1}{e} + \varepsilon$};
+  \node at (0, -2.0) {max-coverage};
+  \draw (6.4, 0) ellipse (1.9 and 1.6);
+  \draw (4.56, 0.4) -- (8.24, 0.4);
+  \draw (4.56, -0.4) -- (8.24, -0.4);
+  \node at (6.4, 0.95) {$\le n + fk$};
+  \node at (6.4, -0.95) {$\ge 1.463\,(n + fk)$};
+  \node at (6.4, -2.0) {facility location};
+  \draw[->, thick] (1.3, 0.95) -- (4.75, 0.95);
+  \draw[->, thick] (1.3, -0.95) -- (4.75, -0.95);
+\end{tikzpicture}
+\caption{A gap-preserving map. Max-coverage instances in which $k$ sets
+cover the whole universe go to facility location instances of small cost;
+instances in which every few sets cover little go to instances of large
+cost (the bound $1.463$ holds up to an arbitrarily small loss).}
+\label{L14:fig:gapmap}
+\end{figure}
+
+\begin{definition}\label{L14:def:construction}
+Let $S_1, \dots, S_m$ be sets with $S_1 \cup \dots \cup S_m = U$,
+$\abs{U} = n$, and let $f > 0$. The facility location instance
+$I(U, S, f)$ has the point set $V = L \cup R$, where $L = U$ (the elements)
+and $R = \{s_1, \dots, s_m\}$ (one potential facility location per set).
+The clients are $C = L$. Opening a facility at $s_i \in R$ costs $f$, and
+facilities may not be opened in $L$ ($f_j = \infty$ for $j \in L$). The
+distances are $d(j, s_i) = 1$ if $j \in S_i$ and $d(j, s_i) = 3$ if
+$j \notin S_i$, and $d(p, q) = 2$ for distinct $p, q$ that both lie in $L$
+or both lie in $R$.
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    fac/.style={draw, thick, minimum size=6pt, inner sep=0pt},
+    cli/.style={circle, fill, inner sep=1.3pt}]
+  \foreach \r in {1,...,5} \node[cli] (e\r) at (0, -0.65*\r) {};
+  \foreach \r in {1,...,4} \node[fac] (s\r) at (3.2, -0.65*\r - 0.33) {};
+  \node[left=3pt] at (e1) {$1$};
+  \node[left=3pt] at (e2) {$2$};
+  \node[left=3pt] at (e5) {$n$};
+  \node[right=3pt] at (s1.east) {$s_1$};
+  \node[right=3pt] at (s4.east) {$s_m$};
+  \foreach \a/\b in {1/1, 2/1, 2/2, 3/2, 3/3, 4/3, 4/4, 5/4, 1/3}
+    \draw (e\a) -- (s\b);
+  \node at (0, 0.05) {$L$ (clients)};
+  \node at (3.2, 0.05) {$R$ (facilities)};
+  \node[align=left, right] at (4.6, -2.0)
+    {$d(j, s_i) = 1$ if $j \in S_i$ (drawn),\\
+     $d(j, s_i) = 3$ otherwise,\\
+     distance $2$ within $L$ and within $R$.};
+\end{tikzpicture}
+\caption{The instance $I(U, S, f)$ of \cref{L14:def:construction}. An
+element is joined to the sets that contain it.}
+\label{L14:fig:construction}
+\end{figure}
+
+\begin{lemma}\label{L14:lem:metric}
+\added{The distances of \cref{L14:def:construction} form a metric.}
+\end{lemma}
+
+\begin{proof}
+\added{The distances are symmetric and positive between distinct points.
+All of them lie in $\{1, 2, 3\}$, so a triangle inequality
+$d(p, q) \le d(p, r) + d(r, q)$ with distinct $p, q, r$ can fail only if
+$d(p, q) = 3$, that is, if $p = j \in L$ and $q = s_i \in R$ with
+$j \notin S_i$ (or the reverse). If $r \in L$, then $d(j, r) = 2$ and
+$d(r, s_i) \ge 1$; if $r \in R$, then $d(j, r) \ge 1$ and $d(r, s_i) = 2$.
+In both cases the right side is at least $3$.}
+\end{proof}
+
+A solution opens a nonempty set $F \subseteq R$, that is, a family of sets.
+A client $j$ is at distance $1$ from $F$ if some set of $F$ contains it,
+and at distance $3$ otherwise. Hence, if the sets of $F$ cover $c_F$
+elements,
+\begin{equation}\label{L14:eq:cost}
+  \operatorname{cost}(F) = f \abs{F} + c_F + 3(n - c_F)
+  = f\abs{F} + 3n - 2 c_F .
+\end{equation}
+
+\paragraph{YES instances.} If $k$ sets cover $U$, opening them gives cost
+$kf + n \cdot 1$, so $\mathrm{OPT} \le kf + n$.
+
+\paragraph{NO instances.} Here we need more than \cref{L14:fact:feige}
+provides: a bound on how much any number of sets can cover. We say that
+$(U, S, k)$ is an \emph{$\varepsilon$-strong NO instance} if, for every
+$\alpha \ge 0$ such that $\alpha k$ is an integer, every $\alpha k$ of the
+sets cover at most
+$(1 - e^{-\alpha} \mathrel{\added{+}} \added{\varepsilon})\, n$ elements.
+For $\alpha = 1$ this is the NO case of the max-coverage problem. Write
+$x = kf/n$ for the ratio of the YES cost of the facilities to that of the
+connections.
+
+\begin{lemma}\label{L14:lem:nocost}
+Let $(U, S, k)$ be an $\varepsilon$-strong NO instance, let $f > 0$ with
+\added{$x = kf/n \le 2$}, and let $F \subseteq R$ be nonempty. Then
+\[
+  \operatorname{cost}(F)
+  \ge n \Bigl(1 + x + x \ln \frac{2}{x} \added{{} - 2\varepsilon}\Bigr) .
+\]
+\end{lemma}
+
+\begin{proof}
+Let $\alpha = \abs{F}/k$. The sets of $F$ cover
+$c_F \le (1 - e^{-\alpha} + \varepsilon) n$ elements, and
+\eqref{L14:eq:cost} decreases in $c_F$, so
+\begin{align*}
+  \operatorname{cost}(F)
+  &\ge f \alpha k + (1 - e^{-\alpha} + \varepsilon)\, n \cdot 1
+    + (e^{-\alpha} - \varepsilon)\, n \cdot 3 \\
+  &= f \alpha k + \Bigl(1 + \frac{2}{e^{\alpha}}\Bigr) n
+    \added{{} - 2 \varepsilon n}
+  = n \bigl(1 + x\alpha + 2 e^{-\alpha} \added{{} - 2\varepsilon}\bigr) .
+\end{align*}
+Regardless of how many facilities are chosen, this is at least the minimum
+over all real $\alpha \ge 0$. The function $\alpha \mapsto x\alpha +
+2e^{-\alpha}$ is convex with derivative $x - 2e^{-\alpha}$, so it is
+minimized at $\alpha^* = \ln(2/x) = \ln(2n/(fk))$, which is nonnegative
+because $x \le 2$. Its minimum value is $x \ln(2/x) + x$.
+\end{proof}
+
+In the original parameters, the hardness becomes the problem of
+distinguishing cost at most $kf + n$ from cost at least
+$kf \ln(2n/(fk)) + n + kf$ (up to $2\varepsilon n$), that is, $n(1 + x)$
+from $n(x \ln(2/x) + 1 + x)$. We set $f$ to maximize the ratio
+\[
+  \frac{x \ln(2/x) + 1 + x}{1 + x} = 1 + \frac{x \ln(2/x)}{1 + x} .
+\]
+
+\begin{lemma}\label{L14:lem:gamma}
+On $0 < x \le 2$, the function $h(x) = x \ln(2/x)/(1 + x)$ attains its
+maximum, and $\max_x (1 + h(x)) = \gamma = 1.46305\ldots$. \added{More
+precisely, the maximum is attained at the unique solution $x^*$ of
+$\ln(2/x) = 1 + x$, and $h(x^*) = x^*$, so $\gamma = 1 + x^*$ is the
+solution of $\gamma = 1 + 2e^{-\gamma}$.}
+\end{lemma}
+
+\begin{proof}
+\added{A direct computation gives
+$h'(x) = (\ln(2/x) - 1 - x)/(1 + x)^2$. The numerator decreases in $x$,
+tends to $+\infty$ as $x \to 0$, and equals $-3$ at $x = 2$, so it has a
+unique zero $x^*$, where $h$ attains its maximum. At $x^*$, we have
+$\ln(2/x^*) = 1 + x^*$, so $h(x^*) = x^*$. Writing $\gamma = 1 + x^*$, the
+equation $\ln(2/x^*) = \gamma$ says $x^* = 2e^{-\gamma}$, that is,
+$\gamma = 1 + 2e^{-\gamma}$.}
+\end{proof}
+
+\begin{theorem}\label{L14:thm:hard}
+Let $\varepsilon > 0$ and $0 < x \le 2$, and map each max-coverage instance
+$(U, S, k)$ to $I(U, S, f)$ with $f = xn/k$. YES instances go to facility
+location instances with $\mathrm{OPT} \le (1 + x)\, n$, and
+$\varepsilon$-strong NO instances go to instances with
+$\mathrm{OPT} \ge (1 + x + x \ln(2/x) \added{{} - 2\varepsilon})\, n$. Consequently,
+for every $\rho < \gamma$, with $\gamma$ as in \cref{L14:lem:gamma}, a
+polynomial-time
+$\rho$-approximation algorithm for facility location would distinguish, in
+polynomial time, YES instances from $\varepsilon$-strong NO instances, for
+some $\varepsilon > 0$.
+\end{theorem}
+
+\begin{proof}
+The two bounds are the YES case above and \cref{L14:lem:nocost}. Given
+$\rho < \gamma$, \cref{L14:lem:gamma} lets us choose a rational $x$ and an
+$\varepsilon > 0$ with
+$1 + x + x \ln(2/x) - 2\varepsilon > \rho (1 + x)$. On a YES instance, the
+algorithm returns a solution of cost at most $\rho (1 + x) n$; on an
+$\varepsilon$-strong NO instance, every solution costs more than that.
+Comparing the cost of the returned solution with $\rho(1 + x) n$ therefore
+decides which case holds.
+\end{proof}
+
+This is the best hardness result known for facility location (as of 2021).
+It is due to Guha and Khuller~\cite{guha1999greedy}. \added{They applied
+this reduction to set cover instances from Feige's
+work~\cite{feige1998threshold}, and concluded that, for every
+$\rho < 1.463$, facility location has no polynomial-time
+$\rho$-approximation unless
+$\mathrm{NP} \subseteq \mathrm{DTIME}(n^{O(\log \log n)})$.}
+
+\subsection{The primal-dual method}
+
+In \cref{ch:L13}, we solved the primal and dual LPs and used both optimal
+solutions to round the primal one. A primal-dual algorithm instead
+constructs solutions to the primal-dual pair by hand, such that
+\begin{enumerate}
+  \item the primal and dual solutions are feasible,
+  \item the primal solution is integral, and
+  \item the cost of the primal solution is at most $\rho$ times the value of
+    the dual solution (for a minimization problem as the primal).
+\end{enumerate}
+
+\begin{lemma}\label{L14:lem:pd}
+If a primal-dual algorithm satisfies these three properties, then its
+primal solution is a $\rho$-approximation.
+\end{lemma}
+
+\begin{proof}
+The cost of the primal solution is at most $\rho$ times the dual value by
+property~3, which is at most $\rho$ times the optimal primal LP value by
+weak duality (\cref{L13:thm:weak}), which is at most $\rho \cdot
+\mathrm{OPT}$ because the LP is a relaxation of the integer program.
+\end{proof}
+
+\subsection{Warm-up: vertex cover}
+
+Let $G = (V, E)$ be a graph. A \emph{vertex cover} is a set $S \subseteq V$
+that contains at least one endpoint of every edge. For unit costs, a
+greedy algorithm (from the homework) repeatedly picks an edge not yet
+covered and adds both of its endpoints.
+
+\begin{proposition}\label{L14:prop:greedyvc}
+The greedy algorithm outputs a vertex cover with at most twice the minimum
+number of vertices.
+\end{proposition}
+
+\begin{proof}
+The picked edges form a matching $M$, since a picked edge has no endpoint
+in common with an earlier one, and the output has $2\abs{M}$ vertices.
+Every vertex cover contains an endpoint of each edge of $M$, and these
+endpoints are distinct, so every vertex cover has at least $\abs{M}$
+vertices.
+\end{proof}
+
+Now let the vertices have costs $c_v \ge 0$; we want a vertex
+cover of least total cost. The LP relaxation and its dual are
+\begin{equation}\label{L14:eq:vclp}
+\begin{aligned}
+  &\text{minimize} && \textstyle\sum_{v \in V} c_v x_v
+  &\qquad &\text{maximize} && \textstyle\sum_{e \in E} y_e \\
+  &\text{subject to} && x_u + x_v \ge 1 \ \text{ for all } uv \in E,
+  &&\text{subject to} && \textstyle\sum_{e \ni v} y_e \le c_v \ \text{ for all } v \in V, \\
+  &&& x_v \ge 0 \ \text{ for all } v \in V,
+  &&&& y_e \ge 0 \ \text{ for all } e \in E.
+\end{aligned}
+\end{equation}
+If $c_v = 1$ for all $v$, then every matching $M$ is a feasible dual
+solution ($y_e = 1$ if $e \in M$ and $y_e = 0$ otherwise), and the greedy
+solution, both endpoints of a maximal matching $M$, has cost at most
+$2\abs{M}$. So the greedy algorithm is already a primal-dual algorithm.
+For general costs, we raise dual variables until dual constraints become
+tight. Call a vertex $v$ \emph{tight} if $\sum_{e \ni v} y_e = c_v$.
+
+\begin{algorithm}[Primal-dual vertex cover]\label{L14:alg:vc}
+Start with $x = 0$ and $y = 0$, and let $S$ always be the set of tight
+vertices ($x_v = 1$ for $v \in S$). While some edge $e = uv$ has neither
+endpoint in $S$, raise $y_e$ until $u$ or $v$ becomes tight. Output $S$.
+\end{algorithm}
+
+If $c_v = 1$ for all $v$, each step sets $y_e = 1$ and makes both endpoints
+tight, so this is the greedy algorithm above.
+
+\begin{theorem}[Bar-Yehuda and Even~{\cite{baryehuda1981linear}}]\label{L14:thm:vc}
+\Cref{L14:alg:vc} stops after at most $\abs{V}$ steps, and outputs a vertex
+cover $S$ with
+\[
+  \sum_{v \in S} c_v \le 2 \sum_{e \in E} y_e \le 2 \cdot \mathrm{OPT} .
+\]
+\end{theorem}
+
+\begin{proof}
+In each step, neither endpoint of $e$ is tight, so $y_e$ rises by a
+positive amount, the dual stays feasible, and at least one more vertex
+becomes tight. A tight vertex stays tight, since its edges are covered and
+never raised again. So there are at most $\abs{V}$ steps, and at the end
+every edge has an endpoint in $S$. Thus the primal and dual solutions are
+feasible, and the primal one is integral. Since every vertex of $S$ is
+tight,
+\[
+  \sum_{v \in S} c_v = \sum_{v \in S} \sum_{e \ni v} y_e
+  = \sum_{e \in E} y_e \cdot \abs{e \cap S}
+  \le 2 \sum_{e \in E} y_e ,
+\]
+and \cref{L14:lem:pd} gives the second inequality.
+\end{proof}
+
+\begin{remark}\label{L14:rem:dipping}
+The algorithm handcrafts a dual solution by raising money, and it
+maintains one half of complementary slackness: if a primal variable is
+positive, then its dual constraint is tight. Each edge offers money to its
+endpoints, and a tight vertex can open. But each edge offers its money to
+both endpoints; this double dipping is where the factor $2$ comes from.
+Primal-dual algorithms often have this double-dipping flavor, which is
+where the approximation factor arises. Here we raise a single dual variable
+at a time; for other problems, it helps to raise many variables
+simultaneously.
+\end{remark}
+
+\subsection{A primal-dual algorithm for facility location}
+
+We use the LP relaxation of \cref{ch:L13} with the equality constraints
+relaxed to inequalities, which is still a relaxation of facility location,
+and its dual:
+\begin{equation}\label{L14:eq:fllp}
+\begin{aligned}
+  &\text{min} && \textstyle\sum_{i} f_i y_i + \sum_{i, j} d_{ij} x_{ij}
+  &\qquad &\text{max} && \textstyle\sum_{j \in C} \alpha_j \\
+  &\text{s.t.} && x_{ij} \le y_i \ \text{ for all } i \in V,\ j \in C,
+  &&\text{s.t.} && \alpha_j - \beta_{ij} \le d_{ij} \ \text{ for all } i \in V,\ j \in C, \\
+  &&& \textstyle\sum_{i} x_{ij} \ge 1 \ \text{ for all } j \in C,
+  &&&& \textstyle\sum_{j} \beta_{ij} \le f_i \ \text{ for all } i \in V, \\
+  &&& x, y \ge 0,
+  &&&& \alpha, \beta \ge 0.
+\end{aligned}
+\end{equation}
+By weak duality, $\sum_j \alpha_j \le \mathrm{OPT}$ for every feasible dual
+solution.
+
+The dual has a natural reading. The value $\alpha_j$ is the money that
+client $j$ offers to be connected. If $j$ connects to facility $i$, a part
+$d_{ij}$ of it pays for the connection, and the part $\beta_{ij}$ is a
+contribution toward opening $i$. The total contribution
+$\sum_j \beta_{ij}$ offered to a location $i$ should never exceed its cost
+$f_i$; once it reaches $f_i$, we can open $i$. The most money we can raise
+this way is the optimal dual value. We now raise this money and build a
+solution simultaneously.
+
+\begin{algorithm}[Jain and Vazirani]\label{L14:alg:jv}
+\leavevmode
+\begin{enumerate}
+  \item \emph{Dual growth.} A time $\tau$ grows continuously from $0$.
+    Every client is \emph{active} at the start. Each active client $j$ has
+    $\alpha_j = \tau$; a frozen client keeps its value. At all times,
+    $\beta_{ij} = (\alpha_j - d_{ij})^+ \coloneqq \max\{\alpha_j - d_{ij}, 0\}$.
+    \begin{itemize}
+      \item When $\sum_j \beta_{ij} = f_i$ for a facility $i$ that is not
+        yet tentatively open, $i$ becomes \emph{tentatively open}; let
+        $t_i$ be this time.
+      \item When an active client $j$ touches a tentatively open facility
+        $i$, that is, $\alpha_j \ge d_{ij}$, client $j$ freezes.
+    \end{itemize}
+    The phase ends when all clients are frozen. Let $F'$ be the set of
+    tentatively open facilities.
+  \item \emph{Clean-up.} Let $H$ be the graph on $F'$ in which $i \ne i'$
+    are adjacent if some client $j$ has $\beta_{ij} > 0$ and
+    $\beta_{i'j} > 0$, that is, makes a nonzero contribution to both. Open
+    a maximal independent set $F$ of $H$.
+\end{enumerate}
+\end{algorithm}
+
+The clean-up is needed because many facilities may be tentatively open.
+For example, with a single client \added{whose own location has facility
+cost at least $2$} and many facilities at distance $1$ of cost $1$, all of
+them become tentatively open at the same time $\tau = 2$:
+the double dipping becomes many-times dipping. The metric property lets us
+close most of them.
+
+\begin{lemma}\label{L14:lem:jvfeas}
+The dual growth phase ends, and the final $(\alpha, \beta)$ is a feasible
+solution of the dual in \eqref{L14:eq:fllp}.
+\end{lemma}
+
+\begin{proof}
+The constraints $\alpha_j - \beta_{ij} \le d_{ij}$ and $\alpha, \beta \ge 0$
+hold by the definition of $\beta_{ij}$. For a facility $i$, the sum
+$\sum_j \beta_{ij}$ grows continuously, and $i$ becomes tentatively open
+when it reaches $f_i$. From then on it stays $f_i$: at time $t_i$, every
+active client $j$ with $\alpha_j \ge d_{ij}$ touches $i$ and freezes, and
+every other active client freezes as soon as $\alpha_j$ reaches $d_{ij}$,
+with $\beta_{ij} = 0$. \added{The phase ends, since a client $j$ that is
+still active at time $\tau = d_{ij} + f_i$ (for any $i$) has
+$\beta_{ij} = f_i$ by then, so $i$ is tentatively open and $j$ touches
+it.}
+\end{proof}
+
+\paragraph{Connecting the clients.} Assign clients to the open facilities
+in $F$ as follows.
+\begin{enumerate}[label=(\alph*)]
+  \item If $\beta_{ij} > 0$ for some $i \in F$, client $j$ contributes to
+    $i$, and we assign $j$ to $i$. Since $F$ is independent in $H$, each
+    client contributes to at most one facility of $F$.
+  \item Otherwise, if $\alpha_j = d_{ij}$ for some $i \in F$, we assign $j$
+    to one such $i$.
+\end{enumerate}
+Let $N(i)$ be the set of clients assigned to $i \in F$. In both cases,
+\begin{equation}\label{L14:eq:assigned}
+  \alpha_j = \beta_{ij} + d_{ij} \qquad \text{for } j \in N(i) .
+\end{equation}
+The remaining clients, for which neither a facility that they contributed
+to nor a facility with $\alpha_j = d_{ij}$ is open, are called
+\emph{lonely}.
+
+\begin{lemma}[Three-hop lemma]\label{L14:lem:3hop}
+For every lonely client $j$, there is an open facility at distance at most
+$3 \alpha_j$ from $j$.
+\end{lemma}
+
+\begin{proof}
+Consider the dual growth phase. We stopped raising $\alpha_j$ because $j$
+touched some tentatively open facility $i \in F'$, so $t_i \le \alpha_j$
+and $d_{ij} \le \alpha_j$. If $i$ were in $F$, then $j$ would be assigned
+by rule~(a) if $\alpha_j > d_{ij}$, and by rule~(b) if $\alpha_j = d_{ij}$.
+Since $j$ is lonely, $i \notin F$. Because $F$ is a maximal independent
+set, $i$ has a neighbor $i' \in F$ in $H$: some client $j'$ contributes to
+both $i$ and $i'$, that is, $\beta_{ij'} > 0$ and $\beta_{i'j'} > 0$. Then
+$d_{ij'} < \alpha_{j'}$ and $d_{i'j'} < \alpha_{j'}$, and (see
+\cref{L14:fig:3hop})
+\[
+  d(j, F) \le d(j, i) + d(i, j') + d(j', i')
+  \le \alpha_j + \alpha_{j'} + \alpha_{j'} .
+\]
+We claim that $\alpha_{j'} \le \alpha_j$. Since all active clients rise
+simultaneously, and facility $i$ was tentatively open at time $\alpha_j$
+(if not before), client $j'$ stopped at time $t_i$ because of $i$, if it had
+not stopped earlier. \added{Indeed, $j'$ touches $i$ by time $t_i$:
+otherwise $\alpha_{j'}$ would reach $d_{ij'}$ only after $t_i$, and $j'$
+would freeze at that moment with $\beta_{ij'} = 0$.} Hence
+$\alpha_{j'} \le t_i \le \alpha_j$, and $d(j, F) \le 3\alpha_j$.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    fac/.style={draw, thick, minimum size=6pt, inner sep=0pt},
+    cli/.style={circle, fill, inner sep=1.3pt}]
+  \node[cli] (j) at (0, 0) {};
+  \node[below] at (j) {$j$};
+  \node[fac] (i) at (2, 1.2) {};
+  \node[above] at (i.north) {$i \notin F$};
+  \node[cli] (jp) at (4, 0) {};
+  \node[below] at (jp) {$j'$};
+  \node[fac] (ip) at (6, 1.2) {};
+  \node[above] at (ip.north) {$i' \in F$};
+  \draw (j) -- node[above left] {$d_{ij} \le \alpha_j$} (i);
+  \draw (i) -- node[below left] {$\beta_{ij'} > 0$} (jp);
+  \draw (jp) -- node[below right] {$\beta_{i'j'} > 0$} (ip);
+\end{tikzpicture}
+\caption{The three hops in \cref{L14:lem:3hop}: from the lonely client $j$
+to the closed facility $i$ that froze it, to a client $j'$ that contributed
+to $i$ and to an open neighbor $i'$ of $i$ in $H$, and on to $i'$.}
+\label{L14:fig:3hop}
+\end{figure}
+
+\begin{theorem}[Jain and Vazirani~{\cite{jain2001approximation}}]\label{L14:thm:jv}
+The set $F$ of \cref{L14:alg:jv} satisfies
+\[
+  \operatorname{cost}(F) \le 3 \sum_{j \in C} \alpha_j \le 3 \cdot \mathrm{OPT} .
+\]
+Moreover,
+$3 \sum_{i \in F} f_i + \sum_{j \in C} d(j, F) \le 3 \sum_{j \in C} \alpha_j$;
+in other words,
+$\sum_{j \in C} d(j, F) \le 3 \bigl( \sum_{j \in C} \alpha_j -
+\sum_{i \in F} f_i \bigr)$.
+\end{theorem}
+
+\begin{proof}
+Each $i \in F$ is tentatively open, so $f_i = \sum_j \beta_{ij}$, and by
+rule~(a) every client with $\beta_{ij} > 0$ belongs to $N(i)$. Hence
+$f_i = \sum_{j \in N(i)} \beta_{ij}$. Connecting each client that is not
+lonely to its assigned facility, the cost of the open facilities and of
+these clients is at most
+\[
+  \sum_{i \in F} \Bigl( f_i + \sum_{j \in N(i)} d_{ij} \Bigr)
+  = \sum_{i \in F} \Bigl( \sum_{j \in N(i)} \beta_{ij}
+    + \sum_{j \in N(i)} d_{ij} \Bigr)
+  = \sum_{i \in F} \sum_{j \in N(i)} \alpha_j
+  = \sum_{j \text{ not lonely}} \alpha_j ,
+\]
+by \eqref{L14:eq:assigned}. The lonely clients cost at most
+$3 \sum_{j \text{ lonely}} \alpha_j$ by \cref{L14:lem:3hop}. So
+$\operatorname{cost}(F) \le 3 \sum_j \alpha_j$, and
+$\sum_j \alpha_j \le \mathrm{OPT}$ by \cref{L14:lem:jvfeas} and weak
+duality.
+
+\added{For the stronger inequality, let $i \in F$. For $j \in N(i)$ we have
+$d(j, F) \le d_{ij} = \alpha_j - \beta_{ij}$ by \eqref{L14:eq:assigned}, and
+$\beta_{ij} \le \alpha_j$ because $d_{ij} \ge 0$. Hence
+\[
+  3 f_i + \sum_{j \in N(i)} d(j, F)
+  \le \sum_{j \in N(i)} \bigl( 3\beta_{ij} + \alpha_j - \beta_{ij} \bigr)
+  = \sum_{j \in N(i)} (\alpha_j + 2\beta_{ij})
+  \le 3 \sum_{j \in N(i)} \alpha_j .
+\]
+Summing over $i \in F$ and adding $d(j, F) \le 3\alpha_j$ for the lonely
+clients gives the claim.}
+\end{proof}
+
+\begin{remark}\label{L14:rem:lagrange}
+The stronger guarantee, with the factor $3$ on the facility cost, is what
+makes the algorithm useful beyond facility location: it gives an
+$O(1)$-approximation for $k$-median~\cite{jain2001approximation}. Such
+algorithms are called \emph{Lagrangian multiplier preserving}. They relate
+a constrained problem to its Lagrangian version. The LP relaxation of
+$k$-median is
+\[
+  \min \Bigl\{ \sum_{i, j} d_{ij} x_{ij} :
+  \sum_i x_{ij} = 1,\ x_{ij} \le y_i,\ \sum_i y_i \le k,\ x, y \ge 0 \Bigr\} .
+\]
+Moving the constraint $\sum_i y_i \le k$ into the objective with a
+multiplier $f \ge 0$ gives
+\[
+  \min \Bigl\{ \sum_{i, j} d_{ij} x_{ij} + f \Bigl(\sum_i y_i - k\Bigr) :
+  \sum_i x_{ij} = 1,\ x_{ij} \le y_i,\ x, y \ge 0 \Bigr\} ,
+\]
+which, up to the constant $-fk$, is the facility location LP with every
+facility cost equal to $f$. See Section~7.7 of \cite{williamson2011design}
+for the details.
+\end{remark}
+
+\subsection{Summary}
+
+The primal-dual technique raises primal and dual solutions in coordinated
+ways. It constructs a primal solution, and at the same time it raises a
+dual solution that proves that every solution must cost at least that
+much; alternatively, the dual is money that pays for the primal. It can
+also be viewed as enforcing approximate complementary slackness. Several
+problems have primal-dual algorithms: Steiner trees and forests, facility
+location and $k$-median, and network design problems. There are also
+primal-dual algorithms for problems in P. Since they do not use an LP
+solver, primal-dual algorithms can be faster than LP rounding algorithms.

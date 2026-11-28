@@ -1,0 +1,641 @@
+\section{Local Search Algorithms for Facility Location}\label{ch:L12}
+\chaptersource{Lecture of September 27, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+The algorithms of the earlier lectures relaxed a problem to a linear or
+semidefinite program and rounded the solution (\cref{ch:L02,ch:L04}), ran a
+greedy algorithm (\cref{ch:L01}), grew regions and embedded metrics
+(\cref{ch:L06,ch:L07}), or used eigenvalues (\cref{ch:L08,ch:L09}). This
+lecture and \cref{ch:L13,ch:L14} introduce three further techniques (local search,
+LP rounding beyond basic randomized rounding, and primal-dual algorithms)
+on two related clustering problems, facility location and $k$-median. Here
+we study local search for $k$-median, which starts from any solution and
+exchanges an open facility for a closed one as long as this lowers the
+cost. Following Gupta and Tangwongsan~\cite{gupta2008simpler} (see also
+Section~9.2 of \cite{williamson2011design}), we prove the result of Arya et
+al.~\cite{arya2004local} that every solution which no single exchange
+improves costs at most five times the optimum. We also give an instance on
+which such a solution costs almost three times the optimum, and we show how
+to make the algorithm run in polynomial time.
+
+\subsection{Facility location and \texorpdfstring{$k$}{k}-median}
+
+Both problems ask where to open facilities so that every client is close to
+an open facility, as in \cref{L12:fig:facloc}. They share the following
+data.
+
+\begin{definition}\label{L12:def:instance}
+An \emph{instance} consists of a finite metric space $(V, d)$ with
+$n = \abs{V}$ points, a nonempty set $C \subseteq V$ of \emph{clients}, and
+a \emph{facility cost} $f_i \ge 0$ for each $i \in V$. For $j \in V$ and a
+nonempty set $F \subseteq V$, we write
+$d(j, F) \coloneqq \min_{i \in F} d(j, i)$.
+\end{definition}
+
+\begin{definition}\label{L12:def:problems}
+In the \emph{facility location problem}, we choose a nonempty set
+$F \subseteq V$ of facilities to open, and we minimize
+\[
+  \operatorname{cost}(F) \coloneqq \sum_{i \in F} f_i + \sum_{j \in C} d(j, F) .
+\]
+In the \emph{$k$-median problem}, there are no facility costs. For an
+integer $1 \le k \le n$, we choose $F \subseteq V$ with $\abs{F} = k$, and we
+minimize
+\[
+  \operatorname{cost}(F) \coloneqq \sum_{j \in C} d(j, F) .
+\]
+In both problems, $\mathrm{OPT}$ denotes the optimal value.
+\end{definition}
+
+In both problems, each client is served by a nearest open facility, and
+$d(j, F)$ is the \emph{connection cost} of client $j$. The two problems are
+closely related; \cref{ch:L14} explains how. If $d(j, F)$ is replaced by
+$d(j, F)^2$ in the $k$-median objective, we obtain the commonly studied
+\emph{$k$-means} problem.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    fac/.style={draw, thick, minimum size=6pt, inner sep=0pt},
+    cli/.style={circle, fill, inner sep=1.2pt}]
+  \node[fac] (F1) at (0, 0) {};
+  \node[fac] (F2) at (3.2, 1.0) {};
+  \node[fac] (F3) at (5.6, -0.6) {};
+  \foreach \p in {(-0.9, 0.6), (-1.0, -0.5), (0.2, -1.0), (0.8, 0.7), (-0.2, 1.0)}
+    \draw[densely dashed] (F1) -- \p node[cli] {};
+  \foreach \p in {(2.4, 1.7), (3.9, 1.8), (4.1, 0.6), (2.5, 0.3)}
+    \draw[densely dashed] (F2) -- \p node[cli] {};
+  \foreach \p in {(6.4, 0.1), (6.5, -1.2), (5.0, -1.4), (4.8, -0.2)}
+    \draw[densely dashed] (F3) -- \p node[cli] {};
+  \node (flab) at (1.9, -1.1) {facility};
+  \draw[->, shorten >=2pt] (flab.north west) -- (F1.south east);
+  \node[right] at (6.6, -1.2) {client};
+\end{tikzpicture}
+\caption{A solution to a facility location or $k$-median instance: three
+open facilities (squares), and each client (dot) connected to a nearest
+open facility.}
+\label{L12:fig:facloc}
+\end{figure}
+
+\subsection{Local search}
+
+Local search starts from a feasible solution and repeatedly makes a small
+change, called a \emph{move}, as long as the change lowers the cost.
+
+\begin{algorithm}[Local search]\label{L12:alg:ls}
+Start with any feasible solution, preferably a reasonable one
+(Section~\ref{L12:sec:poly} makes this precise). While some move produces a
+solution of strictly smaller cost, perform such a move, or a move that
+lowers the cost the most. Output the final solution.
+\end{algorithm}
+
+For $k$-median, the natural moves exchange open facilities for closed ones.
+
+\begin{definition}\label{L12:def:swap}
+Let $F \subseteq V$ with $\abs{F} = k$. For $u \in F$ and
+$v \in V \setminus F$, the \emph{swap} $(u, v)$ moves from $F$ to
+\[
+  F - u + v \coloneqq (F \setminus \{u\}) \cup \{v\} .
+\]
+More generally, for an integer $p \ge 1$, a \emph{$p$-swap} moves from $F$
+to $(F \setminus U) \cup W$, where $U \subseteq F$ and
+$W \subseteq V \setminus F$ satisfy
+$\abs{U} = \abs{W} \mathrel{\added{\le}} p$. The set $F$ is a \emph{local
+optimum} with respect to swaps (respectively, $p$-swaps) if no swap
+(respectively, $p$-swap) produces a set of strictly smaller cost.
+\end{definition}
+
+Swaps are exactly the $1$-swaps. We care about constant values of $p$:
+there are $n^{O(p)}$ $p$-swaps, so for $p = O(1)$ an improving $p$-swap, or
+the best one, can be found in polynomial time. The ratio
+between the cost of the worst local optimum and $\mathrm{OPT}$, maximized
+over all instances, is the \emph{locality gap} of the moves.
+
+\begin{theorem}[Arya et al.~{\cite{arya2004local}}]\label{L12:thm:locality}
+Consider an instance of $k$-median.
+\begin{enumerate}
+  \item Every local optimum with respect to swaps has cost at most
+    $5 \cdot \mathrm{OPT}$.
+  \item For every integer $p \ge 1$, every local optimum with respect to
+    $p$-swaps has cost at most $(3 + 2/p) \cdot \mathrm{OPT}$.
+\end{enumerate}
+\end{theorem}
+
+We prove part~1 in Section~\ref{L12:sec:analysis}. Part~2 is stated without proof;
+see \cite{arya2004local}. Conversely, no fixed size of swaps brings the
+locality gap below $3$; we prove this for swaps in Section~\ref{L12:sec:lb}.
+
+\begin{theorem}\label{L12:thm:lb}
+For every $\varepsilon > 0$, there is an instance of $k$-median with a
+local optimum with respect to swaps whose cost is at least
+$(3 - \varepsilon) \cdot \mathrm{OPT}$.
+\end{theorem}
+
+\begin{remark}\label{L12:rem:time}
+\Cref{L12:thm:locality} says nothing about how many moves local search
+makes before it stops. Starting from a reasonable solution and always
+performing the best move (or at least a move that makes large progress)
+gives a $(3 + \varepsilon)$-approximation in time $n^{O(1/\varepsilon)}$
+\added{when the moves are the $p$-swaps with $p = O(1/\varepsilon)$}
+\cite{arya2004local}; we state this without proof.
+Section~\ref{L12:sec:poly} proves the analogous statement for swaps with the
+factor $5 + \varepsilon$.
+\end{remark}
+
+\subsection{A lower bound on the locality gap}\label{L12:sec:lb}
+
+We now prove \cref{L12:thm:lb}. Distances in the instance are shortest-path
+distances in the graph of \cref{L12:fig:lb}.
+
+\begin{definition}\label{L12:def:lbinstance}
+Let $k \ge 2$ be an integer and $x \ge 1$. Let $A = \{a_1, \dots, a_k\}$,
+$O = \{o_1, \dots, o_k\}$ and $C = \{c_{il} : i, l \in [k]\}$ be disjoint
+sets of points. Take the complete bipartite graph on $A \times O$ and
+subdivide each edge $a_i o_l$ by the client $c_{il}$, with an edge of length
+$x$ between $a_i$ and $c_{il}$ and an edge of length $1$ between $c_{il}$
+and $o_l$. Let $V = A \cup O \cup C$, let $d$ be the shortest-path metric of
+this graph, and let $C$ be the set of clients.
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    alg/.style={draw, thick, regular polygon, regular polygon sides=3,
+      minimum size=9pt, inner sep=0pt},
+    opt/.style={draw, thick, minimum size=6pt, inner sep=0pt},
+    cli/.style={circle, fill, inner sep=1.2pt}]
+  \foreach \i in {1,2,3} {
+    \node[alg] (a\i) at (0, -1.4*\i) {};
+    \node[left=3pt] at (a\i.west) {$a_\i$};
+    \node[opt] (o\i) at (3.6, -1.4*\i) {};
+    \node[right=3pt] at (o\i.east) {$o_\i$};
+  }
+  \foreach \i in {1,2,3} \foreach \l in {1,2,3} {
+    \draw (a\i) -- (o\l) coordinate[pos=0.72] (c\i\l);
+    \node[cli] at (c\i\l) {};
+  }
+  \node[above] at ($(a1)!0.36!(o1)$) {$x$};
+  \node[above] at ($(a1)!0.86!(o1)$) {$1$};
+  \node[above=10pt] at (a1.north) {$A$};
+  \node[above=10pt] at (o1.north) {$O$};
+  \begin{scope}[xshift=7.2cm]
+    \foreach \i in {1,2} {
+      \node[alg] (b\i) at (0, -1.4*\i - 0.7) {};
+      \node[opt] (p\i) at (3.6, -1.4*\i - 0.7) {};
+    }
+    \node[left=3pt] at (b1.west) {$a_1$};
+    \node[left=3pt] at (b2.west) {$a_2$};
+    \node[right=3pt] at (p1.east) {$o_1$};
+    \node[right=3pt] at (p2.east) {$o_2$};
+    \draw (b1) -- (p1) coordinate[pos=0.72] (ta);
+    \draw (b2) -- (p1) coordinate[pos=0.72] (tb);
+    \draw (b1) -- (p2) coordinate[pos=0.72] (tc);
+    \node[cli] at (ta) {}; \node[cli] at (tb) {}; \node[cli] at (tc) {};
+    \node[above=1pt] at (ta) {a};
+    \node[right=2pt] at (tb) {b};
+    \node[below=2pt] at (tc) {c};
+    \node[above=10pt] at (b1.north) {closed};
+    \node[above=10pt] at (p1.north) {opened};
+  \end{scope}
+\end{tikzpicture}
+\caption{Left: the instance of \cref{L12:def:lbinstance} for $k = 3$. The
+local optimum opens $A$ (triangles), the optimal solution opens $O$
+(squares), and every edge carries a client (dot) at distance $x$ from its
+endpoint in $A$ and $1$ from its endpoint in $O$. Right: the swap
+$(a_1, o_1)$ and the three types of affected clients.}
+\label{L12:fig:lb}
+\end{figure}
+
+We need a few distances. Every path from a client $c_{il}$ leaves through
+$a_i$ or through $o_l$. Through $o_l$, it reaches any $a_m$ with $m \ne i$ at length
+$1 + 1 + x$, via the client $c_{ml}$; through $a_i$, it reaches any $o_m$
+with $m \ne l$ at length $x + x + 1$, via $c_{im}$. Hence, for $m \ne i$
+and $m' \ne l$,
+\begin{equation}\label{L12:eq:lbdist}
+  d(c_{il}, a_i) = x, \quad d(c_{il}, o_l) = 1, \quad
+  d(c_{il}, a_m) = x + 2, \quad d(c_{il}, o_{m'}) = 2x + 1 ,
+\end{equation}
+where the last value uses $x + 2 + x + 1 \ge 2x + 1$ for the path through
+$o_l$ and $a_m$. In particular,
+$\operatorname{cost}(A) = k^2 x$ and $\operatorname{cost}(O) = k^2$.
+
+\begin{lemma}\label{L12:lem:lblocal}
+Let $k \ge 2$ and $x = 3 - 2/k$. In the instance of
+\cref{L12:def:lbinstance}, the set $A$ is a local optimum with respect to
+swaps.
+\end{lemma}
+
+\begin{proof}
+Consider a swap that closes $a_i$. By the symmetry of the instance, we may
+assume $i = 1$. Note that $x \ge 2$ because $k \ge 2$.
+
+\emph{Case 1: the swap opens an optimal facility}, by symmetry $o_1$. Only
+three types of clients change their connection cost (see
+\cref{L12:fig:lb}), by \eqref{L12:eq:lbdist}.
+\begin{itemize}
+  \item Type a, the client $c_{11}$: its cost drops from $x$ to $1$.
+  \item Type b, the $k - 1$ clients $c_{m1}$ with $m \ne 1$: their cost
+    drops from $x$ to $1$.
+  \item Type c, the $k - 1$ clients $c_{1l}$ with $l \ne 1$: they lose
+    $a_1$, and their nearest open facility is now some $a_m$ with
+    $m \ne 1$ at distance $x + 2$, since $o_1$ is at distance
+    $2x + 1 \ge x + 2$. Their cost rises from $x$ to $x + 2$.
+\end{itemize}
+Every other client $c_{ml}$ keeps $a_m$ at distance $x$, and $o_1$ is
+farther. So $k$ clients improve by $x - 1$ each and $k - 1$ clients lose
+$2$ each. The total improvement is
+\[
+  k(x - 1) - 2(k - 1) = k(x - 3) + 2 = 0 ,
+\]
+so the swap does not lower the cost.
+
+\added{\emph{Case 2: the swap opens a client location} $c_{ml}$. Clients
+that share the endpoint $o_l$ with $c_{ml}$ are at distance $2$ from it,
+clients that share the endpoint $a_m$ are at distance $2x$, and all other
+clients are at distance $2x + 2$. If $m = 1$, the client $c_{1l}$ saves
+$x$, the $k - 1$ clients $c_{m'l}$ with $m' \ne 1$ save $x - 2$ each
+(moving to $c_{1l}$), and the $k - 1$ clients $c_{1l'}$ with $l' \ne l$ pay
+$2$ more each (moving to some $a_{m'}$, because $2x \ge x + 2$). If
+$m \ne 1$, the client $c_{ml}$ saves $x$, the $k - 1$ clients $c_{m'l}$ with
+$m' \ne m$ save $x - 2$ each, and the $k - 1$ clients $c_{1l'}$ with
+$l' \ne l$ pay $2$ more each. In both cases, the cost changes by
+\[
+  -x - (k - 1)(x - 2) + 2(k - 1) = -x + (k - 1)(4 - x) = k - 2 \ge 0 .
+\]}
+
+Hence no swap lowers the cost, and $A$ is a local optimum.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L12:thm:lb}]
+Let $k \ge \max\{2, 2/\varepsilon\}$ and $x = 3 - 2/k$. By
+\cref{L12:lem:lblocal}, the set $A$ is a local optimum, and
+$\mathrm{OPT} \le \operatorname{cost}(O) = k^2$. Hence
+\[
+  \operatorname{cost}(A) = k^2 x \ge x \cdot \mathrm{OPT}
+  = (3 - 2/k) \cdot \mathrm{OPT} \ge (3 - \varepsilon) \cdot \mathrm{OPT} .
+  \qedhere
+\]
+\end{proof}
+
+\begin{remark}\label{L12:rem:lbp}
+Similarly, for every fixed $p$, the same instance with $x = 3 - 2p/k$ and
+$k$ large has a local optimum with respect to $p$-swaps of cost at least
+$(3 - \varepsilon) \cdot \mathrm{OPT}$. \added{For a $p$-swap that closes $p$
+facilities of $A$ and opens $p$ facilities of $O$, the $kp$ clients next to
+an opened facility improve by $x - 1$ each, and the $p(k - p)$ other clients
+of the closed facilities lose $2$ each, so the total improvement is
+$p\,(k(x - 3) + 2p) = 0$.} We omit the verification for the remaining
+$p$-swaps, including those that open client locations.
+\end{remark}
+
+\subsection{Local optima are 5-approximations}\label{L12:sec:analysis}
+
+We now prove part~1 of \cref{L12:thm:locality}. The generic idea, used in
+most analyses of local search, is this: at a local optimum all moves are
+non-improving, so we exhibit a set of moves whose non-improvement, added
+up, bounds the cost of the local optimum by the cost of the optimal
+solution.
+
+Throughout this section, $F$ is a local optimum with respect to swaps and
+$F^*$ is an optimal solution, with $\abs{F} = \abs{F^*} = k$. For each client
+$j$, fix a nearest facility $\varphi(j) \in F$ and a nearest facility
+$\varphi^*(j) \in F^*$ (breaking ties arbitrarily), and write
+\[
+  A_j \coloneqq d(j, F) = d(j, \varphi(j)), \qquad
+  O_j \coloneqq d(j, F^*) = d(j, \varphi^*(j)) .
+\]
+Thus $\operatorname{cost}(F) = \sum_{j \in C} A_j$ and
+$\mathrm{OPT} = \sum_{j \in C} O_j$. For $a \in F$ and $b \in F^*$, let
+\[
+  C(a) \coloneqq \{j \in C : \varphi(j) = a\}, \qquad
+  C^*(b) \coloneqq \{j \in C : \varphi^*(j) = b\}
+\]
+be the clients that $a$ serves in $F$ and that $b$ serves in $F^*$. For
+$a \in F$ and any $b \in V$, we keep writing $F - a + b$ for
+$(F \setminus \{a\}) \cup \{b\}$.
+
+\begin{lemma}\label{L12:lem:allpairs}
+\added{For every $a \in F$ and every $b \in V$,
+$\operatorname{cost}(F - a + b) \ge \operatorname{cost}(F)$.}
+\end{lemma}
+
+\begin{proof}
+\added{If $b \notin F$, this is the local optimality of $F$. If $b \in F$,
+then $F - a + b \subseteq F$, and closing facilities never lowers the
+cost.}
+\end{proof}
+
+For each $b \in F^*$, let $\pi(b) \in F$ be a facility of $F$ nearest to $b$
+(breaking ties arbitrarily). The swaps we use open some $b \in F^*$ and close
+a facility $a \in F$ that is the image under $\pi$ of no other optimal
+facility.
+
+\begin{lemma}\label{L12:lem:testswap}
+Let $a \in F$ and $b \in F^*$ be such that $\pi(b') \ne a$ for every
+$b' \in F^* \setminus \{b\}$. Then
+\begin{equation}\label{L12:eq:testswap}
+  \operatorname{cost}(F - a + b) - \operatorname{cost}(F)
+  \mathrel{\added{\le}} \sum_{j \in C^*(b)} (O_j - A_j)
+  + \sum_{j \in C(a) \setminus C^*(b)} 2 O_j .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+The cost of $F - a + b$ is at most the cost of any assignment of the
+clients to facilities of $F - a + b$. We use the following assignment,
+illustrated in \cref{L12:fig:reassign}.
+\begin{itemize}
+  \item Each client $j \in C^*(b)$ goes to $b$, so its cost changes from
+    $A_j$ to $O_j$.
+  \item Let $j \in C(a) \setminus C^*(b)$, and let $b' = \varphi^*(j)$, so
+    $b' \ne b$ and $j \in C^*(b')$. Then $a' = \pi(b')$ is not $a$, by the
+    hypothesis, so $a'$ is still open, and $j$ goes to $a'$.
+  \item Every other client $j$ stays at $\varphi(j)$, which is not $a$.
+\end{itemize}
+For a client $j$ of the second kind,
+\begin{align*}
+  d(j, a') &\le d(j, b') + d(b', a') && \text{by the triangle inequality} \\
+  &\le d(j, b') + d(b', a) && \text{since $a' = \pi(b')$ is nearest to $b'$ in $F$} \\
+  &\le d(j, b') + d(b', j) + d(j, a) && \text{by the triangle inequality} \\
+  &= 2 O_j + A_j ,
+\end{align*}
+so its cost rises by at most $2 O_j$. Adding up the changes gives
+\eqref{L12:eq:testswap}.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    alg/.style={draw, thick, regular polygon, regular polygon sides=3,
+      minimum size=9pt, inner sep=0pt},
+    opt/.style={draw, thick, minimum size=6pt, inner sep=0pt},
+    cli/.style={circle, fill, inner sep=1.2pt}]
+  \node[alg] (a) at (0, 2) {};
+  \node[left=3pt] at (a.west) {$a$ (closed)};
+  \node[opt] (b) at (5, 2) {};
+  \node[right=3pt] at (b.east) {$b$ (opened)};
+  \node[opt] (bp) at (5, 0) {};
+  \node[right=3pt] at (bp.east) {$b'$};
+  \node[alg] (ap) at (2.2, -0.6) {};
+  \node[left=3pt] at (ap.west) {$a' = \pi(b')$};
+  \node[cli] (j0) at (3.4, 2) {};
+  \draw (a) -- (j0) -- (b);
+  \draw[->, thick] (j0) to[bend left=35] (b);
+  \node[below] at (j0) {$C^*(b)$};
+  \node[cli] (j) at (2.4, 0.9) {};
+  \node[above left] at (j) {$j$};
+  \draw (a) -- node[above right] {$A_j$} (j);
+  \draw (j) -- node[above] {$O_j$} (bp);
+  \draw[densely dotted, thick, ->] (bp) -- (ap);
+  \draw[->, thick] (j) to[bend right=25] (ap);
+\end{tikzpicture}
+\caption{The reassignment in \cref{L12:lem:testswap}. Clients of $C^*(b)$
+move to $b$. A client $j \in C(a) \cap C^*(b')$ moves to $a' = \pi(b')$
+(dotted arrow: $\pi$), which stays open.}
+\label{L12:fig:reassign}
+\end{figure}
+
+\paragraph{The bijective case.} Suppose first that $\pi \colon F^* \to F$ is
+a bijection. Then each pair $(\pi(b), b)$ with $b \in F^*$ satisfies the
+hypothesis of \cref{L12:lem:testswap}, and the left side of
+\eqref{L12:eq:testswap} is nonnegative by \cref{L12:lem:allpairs}. Since
+$O_j \ge 0$, we may enlarge the second sum to all of $C(\pi(b))$. Summing
+over $b \in F^*$, and using that each client lies in exactly one set
+$C^*(b)$ and, since $\pi$ is onto $F$, in exactly one set $C(\pi(b))$, we
+get
+\[
+  0 \le \sum_{j \in C} (O_j - A_j) + \sum_{j \in C} 2 O_j
+  = 3 \cdot \mathrm{OPT} - \operatorname{cost}(F) .
+\]
+So in this case $\operatorname{cost}(F) \le 3 \cdot \mathrm{OPT}$.
+
+\paragraph{The general case.} In general, $\pi(b) = \pi(b')$ may hold for
+some $b \ne b'$. Consider the bipartite graph on $F^* \cup F$ with the $k$
+edges $\{b, \pi(b)\}$. Every $b \in F^*$ has degree $1$. Call $a \in F$
+\emph{good} if it has degree $1$, \emph{empty} if it has degree $0$, and
+\emph{dangerous} if it has degree at least $2$.
+
+\begin{lemma}\label{L12:lem:pairing}
+There is a set $P \subseteq F \times F^*$ of pairs such that every
+$b \in F^*$ lies in exactly one pair, every $a \in F$ lies in at most two
+pairs, and every pair $(a, b) \in P$ satisfies $\pi(b') \ne a$ for all
+$b' \in F^* \setminus \{b\}$.
+\end{lemma}
+
+\begin{proof}
+Let $g$, $e$ and $\delta$ be the numbers of good, empty and dangerous
+facilities, so $g + e + \delta = k$. Pair each good $a$ with the unique $b$
+such that $\pi(b) = a$. The other $k - g$ optimal facilities are mapped to
+dangerous facilities, each of which receives at least two of them, so
+$k - g \ge 2\delta$. Hence
+\[
+  2e = 2(k - g - \delta) \ge 2(k - g) - (k - g) = k - g .
+\]
+So we can pair each of the $k - g$ remaining optimal facilities with an
+empty facility, using each empty facility at most twice. (In particular,
+$e \ge \delta$: there are at least as many empty facilities as dangerous
+ones.) A good
+facility $a$ is paired only with its unique preimage, and an empty
+facility has no preimage, so the last property holds. Dangerous facilities
+are never paired.
+\end{proof}
+
+\Cref{L12:fig:pairing} shows an example. The construction closes each good
+facility in one swap, each empty facility in at most two swaps, and never
+closes a dangerous facility.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    alg/.style={draw, thick, regular polygon, regular polygon sides=3,
+      minimum size=9pt, inner sep=0pt},
+    opt/.style={draw, thick, minimum size=6pt, inner sep=0pt}]
+  \foreach \panel/\xs in {1/0, 2/6.4} {
+    \begin{scope}[xshift=\xs cm]
+      \foreach \r in {1,...,7} {
+        \node[opt] (b\panel\r) at (0, -0.62*\r) {};
+        \node[alg] (a\panel\r) at (2.6, -0.62*\r) {};
+      }
+      \node[above=6pt] at (b\panel1.north) {$F^*$};
+      \node[above=6pt] at (a\panel1.north) {$F$};
+    \end{scope}
+  }
+  \foreach \s/\t in {1/1, 2/2, 3/3, 4/3, 5/4, 6/4, 7/4}
+    \draw[->, shorten >=2pt] (b1\s) -- (a1\t);
+  \draw (2.85, -0.45) -- (2.95, -0.45) -- (2.95, -1.42) -- (2.85, -1.42);
+  \node[right] at (2.95, -0.935) {good};
+  \draw (2.85, -1.69) -- (2.95, -1.69) -- (2.95, -2.66) -- (2.85, -2.66);
+  \node[right] at (2.95, -2.175) {dangerous};
+  \draw (2.85, -2.93) -- (2.95, -2.93) -- (2.95, -4.52) -- (2.85, -4.52);
+  \node[right] at (2.95, -3.725) {empty};
+  \node at (1.3, -5.1) {(a) the map $\pi$};
+  \foreach \s/\t in {1/1, 2/2, 3/5, 4/5, 5/6, 6/6, 7/7}
+    \draw[thick] (b2\s) -- (a2\t);
+  \begin{scope}[xshift=6.4cm]
+    \node[right=4pt] at (a21.east) {1 swap};
+    \node[right=4pt] at (a22.east) {1 swap};
+    \node[right=4pt] at (a23.east) {never closed};
+    \node[right=4pt] at (a24.east) {never closed};
+    \node[right=4pt] at (a25.east) {2 swaps};
+    \node[right=4pt] at (a26.east) {2 swaps};
+    \node[right=4pt] at (a27.east) {1 swap};
+    \node at (1.3, -5.1) {(b) the pairs $P$};
+  \end{scope}
+\end{tikzpicture}
+\caption{The pairing of \cref{L12:lem:pairing} for $k = 7$: two good, two
+dangerous and three empty facilities. The five optimal facilities mapped to
+dangerous facilities are paired with empty facilities, at most two per
+empty facility.}
+\label{L12:fig:pairing}
+\end{figure}
+
+\begin{proof}[Proof of part~1 of \cref{L12:thm:locality}]
+Let $P$ be as in \cref{L12:lem:pairing}. Each pair $(a, b) \in P$ satisfies
+the hypothesis of \cref{L12:lem:testswap}, and the left side of
+\eqref{L12:eq:testswap} is nonnegative by \cref{L12:lem:allpairs}. Enlarging
+the second sum in \eqref{L12:eq:testswap} to all of $C(a)$, which is allowed
+since $O_j \ge 0$, and summing over the $k$ pairs gives
+\[
+  0 \le \sum_{(a, b) \in P} \sum_{j \in C^*(b)} (O_j - A_j)
+  + \sum_{(a, b) \in P} \sum_{j \in C(a)} 2 O_j .
+\]
+Each $b \in F^*$ is opened in exactly one pair, so the first double sum
+equals $\sum_{j \in C} (O_j - A_j)$ exactly; this matters because its terms
+may be negative. Each $a \in F$ is closed in at most two pairs and the terms
+of the second double sum are nonnegative, so it is at most
+$2 \sum_{j \in C} 2 O_j$. Hence
+\[
+  0 \le \sum_{j \in C} (O_j - A_j) + 4 \sum_{j \in C} O_j
+  = 5 \cdot \mathrm{OPT} - \operatorname{cost}(F) ,
+\]
+that is, $\operatorname{cost}(F) \le 5 \cdot \mathrm{OPT}$.
+\end{proof}
+
+\subsection{Polynomial running time}\label{L12:sec:poly}
+
+To turn \cref{L12:alg:ls} into a polynomial-time algorithm we need two
+pieces, both generic in local search: make big steps when possible, and
+start at a reasonable solution.
+
+\paragraph{Big steps.} The argument above did not use local optimality
+until the very end, so it also measures how much progress the best swap
+makes from any set.
+
+\begin{lemma}\label{L12:lem:bigstep}
+Let $F \subseteq V$ be any set with $\abs{F} = k$ and
+$\operatorname{cost}(F) > 5 \cdot \mathrm{OPT}$. Then some swap $(a, b)$
+satisfies
+\[
+  \operatorname{cost}(F - a + b) \le \operatorname{cost}(F)
+  - \frac{\operatorname{cost}(F) - 5 \cdot \mathrm{OPT}}{k} .
+\]
+\end{lemma}
+
+\begin{proof}
+Define $\varphi$, $\varphi^*$, $\pi$ and the pairs $P$ for $F$ as above;
+\cref{L12:lem:testswap,L12:lem:pairing} do not use local optimality. Summing
+\eqref{L12:eq:testswap} over the $k$ pairs as in the proof of
+\cref{L12:thm:locality} gives
+\[
+  \sum_{(a, b) \in P} \bigl( \operatorname{cost}(F - a + b)
+  - \operatorname{cost}(F) \bigr)
+  \le 5 \cdot \mathrm{OPT} - \operatorname{cost}(F) .
+\]
+Hence some pair $(a, b) \in P$ has
+$\operatorname{cost}(F - a + b) - \operatorname{cost}(F) \le
+-(\operatorname{cost}(F) - 5 \cdot \mathrm{OPT})/k < 0$. \added{Then
+$b \notin F$, since otherwise $F - a + b \subseteq F$ and the cost could not
+drop, so $(a, b)$ is a swap.}
+\end{proof}
+
+\begin{theorem}\label{L12:thm:steps}
+Run \cref{L12:alg:ls} on a $k$-median instance from a set $F_0$ with
+$\abs{F_0} = k$, always performing a best swap, and let $F_t$ be the
+solution after $t$ steps (with $F_t = F_{t-1}$ once the algorithm has
+stopped). Then for every $t \ge 0$,
+\[
+  \operatorname{cost}(F_t) \le 5 \cdot \mathrm{OPT}
+  + \Bigl(1 - \frac{1}{k}\Bigr)^t \cdot \operatorname{cost}(F_0) .
+\]
+\end{theorem}
+
+\begin{proof}
+Let $D_t = \max\{\operatorname{cost}(F_t) - 5 \cdot \mathrm{OPT}, 0\}$, the
+distance of the current cost to $5 \cdot \mathrm{OPT}$. We show that
+$D_{t+1} \le (1 - 1/k) D_t$. If $D_t = 0$, then $D_{t+1} = 0$, because the
+cost never increases. If $D_t > 0$, then by \cref{L12:lem:bigstep} an
+improving swap exists, so the algorithm has not stopped, and the best swap
+gives
+\[
+  \operatorname{cost}(F_{t+1}) - 5 \cdot \mathrm{OPT}
+  \le \Bigl(1 - \frac{1}{k}\Bigr)
+  \bigl(\operatorname{cost}(F_t) - 5 \cdot \mathrm{OPT}\bigr) .
+\]
+Thus the distance to $5 \cdot \mathrm{OPT}$ shrinks by a constant factor in
+every $k$ steps, and $D_t \le (1 - 1/k)^t D_0 \le (1 - 1/k)^t
+\operatorname{cost}(F_0)$.
+\end{proof}
+
+\paragraph{A reasonable starting solution.} If
+$\operatorname{cost}(F_0) \le n \cdot \mathrm{OPT}$, few steps suffice.
+
+\begin{corollary}\label{L12:cor:poly}
+Let \added{$0 < \varepsilon \le 1$}, and suppose that
+$\operatorname{cost}(F_0) \le n \cdot \mathrm{OPT}$. Then
+$\operatorname{cost}(F_t) \le (5 + \varepsilon) \cdot \mathrm{OPT}$ for
+$t = \lceil (k/\varepsilon) \log_2 n \rceil$.
+\end{corollary}
+
+\begin{proof}
+If $n = 1$, then already $\operatorname{cost}(F_0) \le \mathrm{OPT}$, so
+let $n \ge 2$. By \cref{L12:thm:steps} and
+$1 - 1/k \le e^{-1/k}$,
+\[
+  \operatorname{cost}(F_t) - 5 \cdot \mathrm{OPT}
+  \le e^{-t/k} \, n \cdot \mathrm{OPT}
+  \le n^{1 - 1/(\varepsilon \ln 2)} \cdot \mathrm{OPT} .
+\]
+\added{Since $\varepsilon \le 1 < 1/\ln 2$, the exponent is negative, so the
+right side is largest at $n = 2$, where it equals
+$2 e^{-1/\varepsilon} \cdot \mathrm{OPT}$. Finally,
+$2 e^{-1/\varepsilon} \le \varepsilon$, because $e^u \ge 2u$ for all real
+$u$, applied to $u = 1/\varepsilon$.}
+\end{proof}
+
+Each step examines $k(n - k)$ swaps, and the cost of each can be computed
+in $O(nk)$ time, so the algorithm runs in polynomial time. A reasonable
+starting solution is easy to find.
+
+\begin{homework}\label{L12:hw:start}
+\added{Assume that $\abs{C} \ge k$.} Pick any \added{client} $f_1$, set
+$F_1 = \{f_1\}$, and for $i = 2, \dots, k$ let $f_i$ be a \added{client} at
+largest distance from $F_{i-1}$, and $F_i = F_{i-1} \cup \{f_i\}$. Show that
+$\operatorname{cost}(F_k) \le n \cdot \mathrm{OPT}$.
+\end{homework}
+
+\added{The choices must be clients: if $f_1$ may be any point of $V$, or if
+$f_i$ is the farthest point of $V$, a facility may land on a point far from
+all clients. For instance, with clients $c_1, c_2$ at distance $1$, a third
+point at distance $100$ from both and $k = 2$, the farthest point of $V$
+from $\{c_1\}$ is the far point, which gives cost $1$ while
+$\mathrm{OPT} = 0$.} Other, better starting solutions exist; finding one is
+another exercise.
+
+\subsection{Summary}
+
+Local search is a simple algorithmic idea. To use it, one defines a set of
+moves such that
+\begin{enumerate}[label=(\alph*)]
+  \item an improving move, or the best one, can be found in polynomial
+    time, and
+  \item local optima with respect to these moves are good.
+\end{enumerate}
+Local search is widely used in practice, but there it often comes with no
+guarantee on the quality of local optima, and its convergence time may be
+unbounded or exponential, even to reach a near-optimal solution. In
+theoretical analyses, one exhibits a subset of moves that helps compare the
+local optimum to an optimal solution, as we did with the pairs of
+\cref{L12:lem:pairing}. This has several nice applications, sometimes with
+exponentially large sets of moves (capacitated facility location, labeling
+problems in vision), and gave the first algorithms for bounded-degree
+spanning trees and $k$-median with outliers. Clean algorithms often admit
+clean analyses.

@@ -1,0 +1,489 @@
+\section{Sparsest Cut: Metric Embeddings}\label{ch:L07}
+\chaptersource{Lecture of September 15, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+This lecture generalizes the sparsest cut problem of \cref{ch:L06} to
+arbitrary demands between pairs of vertices, and gives an
+$O(\log k)$-approximation for it, where $k$ is the number of pairs with
+nonzero demand. For uniform demands this is another proof of the
+$O(\log n)$ guarantee of \cref{ch:L06}. The approach goes through the
+geometry of metrics: the cuts of a graph generate exactly the metrics that
+embed isometrically into $\ell_1$, so the metric relaxation is good when
+its solution is close to an $\ell_1$ metric. Bourgain's theorem says that
+every $n$-point metric embeds into $\ell_1$ with distortion $O(\log n)$,
+and Linial, London and Rabinovich~\cite{linial1995geometry} used it to
+round the relaxation. We prove Bourgain's theorem with a random
+construction close to his original one~\cite{bourgain1985lipschitz}; see
+Chapter~4 of Matou\v{s}ek's lecture notes~\cite{matousek2013lecture} and
+Chapter~15 of \cite{williamson2011design} for more on metric embeddings and
+cut problems.
+
+\subsection{Sparsest cut with general demands}
+
+Throughout the lecture, $G = (V, E)$ is an undirected graph on
+$n \ge 2$ vertices with capacities $c_e \ge 0$, and $\operatorname{cap}(S, \bar S)$ is the
+total capacity of the edges with exactly one endpoint in $S$, as in
+\cref{ch:L06}. In \cref{ch:L06} we minimized the sparsity
+$\operatorname{cap}(S, \bar S)/(\abs{S} \cdot \abs{\bar S})$, which counts one unit of
+demand between every pair of vertices. We now allow arbitrary demands.
+
+\begin{definition}\label{L07:def:general}
+Let $D_{ij} = D_{ji} \ge 0$ be a \emph{demand} for each pair of distinct
+vertices $i, j$, not all zero. For $S \subseteq V$, let
+$\operatorname{dem}(S, \bar S) = \sum_{i \in S,\, j \in \bar S} D_{ij}$. The
+\emph{generalized sparsity} of a cut with $\operatorname{dem}(S, \bar S) > 0$ is
+\[
+  \Phi(S) \coloneqq \frac{\operatorname{cap}(S, \bar S)}{\operatorname{dem}(S, \bar S)}
+  = \frac{\sum_{e \in E(S, \bar S)} c_e}{\sum_{i \in S,\, j \in \bar S} D_{ij}} ,
+\]
+the ratio of the capacity of the edges cut to the demand separated. The
+\emph{generalized sparsest cut problem} asks for the minimum $\Phi^*$ of
+$\Phi(S)$ over all $S$ with $\operatorname{dem}(S, \bar S) > 0$. We write $k$ for the
+number of pairs $\{i, j\}$ with $D_{ij} > 0$.
+\end{definition}
+
+With $D_{ij} = 1$ for all pairs we recover the uniform sparsest cut problem
+of \cref{ch:L06}. The other extreme is a nonzero demand $D_{st} = 1$ between
+a single pair $s, t$, with all other demands $0$. Then $\Phi(S)$ is
+defined only for cuts separating $s$ from $t$, where it equals
+$\operatorname{cap}(S, \bar S)$, so the problem is the minimum $s$-$t$ cut problem, which
+is solvable in polynomial time by maximum flow
+algorithms~\cite{ford1956maximal,edmonds1972theoretical}. With nonzero
+demands between two pairs $s_1, t_1$ and $s_2, t_2$, the problem is still
+solvable in polynomial
+time~\cite{hu1963multicommodity,rothschild1966two,seymour1980four}. For more
+general demand patterns the problem is NP-hard.
+
+\begin{homework}\label{L07:hw:nphard}
+Show that the generalized sparsest cut problem is NP-hard, by a reduction
+from Max-Cut.
+\end{homework}
+
+The main result of this lecture is an $O(\log k)$-approximation algorithm
+for the generalized sparsest cut problem
+(\cref{L07:cor:approx,L07:rem:logk}). For uniform demands
+$k = \binom{n}{2}$ and $\log k = O(\log n)$, which gives another proof of
+the bound of \cref{L06:thm:rounding}, up to the constant and with a
+randomized algorithm.
+
+\subsection{The metric relaxation and cut metrics}
+
+We use metrics and cut metrics $\delta_S$ as in \cref{L06:def:metric},
+and we think of $c$, $D$ and a metric $y$ as vectors in
+$\R^{\binom{n}{2}}$, indexed by unordered pairs, with $c_{ij} = 0$ when
+$\{i, j\} \notin E$. The \emph{metric relaxation} of the generalized
+sparsest cut problem is
+\begin{equation}\label{L07:eq:lp}
+\begin{aligned}
+  \mathrm{LP} = \min\ & \sum_{\{i, j\} \in E} c_{ij} y_{ij} \\
+  \text{s.t. }\ & \sum_{i < j} D_{ij} y_{ij} = 1 , \\
+  & y \text{ is a metric: } y_{ij} \ge 0 \text{ and }
+    y_{ij} \le y_{ik} + y_{kj} \text{ for all } i, j, k .
+\end{aligned}
+\end{equation}
+The ideal formulation would require $y$ to be the indicator of a cut, that
+is, $y = \delta_S$ for some $S \subseteq V$. For a cut metric,
+$c^{\top} \delta_S = \operatorname{cap}(S, \bar S)$ and
+$D^{\top} \delta_S = \operatorname{dem}(S, \bar S)$, so
+\[
+  \Phi^* = \min_{\substack{y \text{ a cut metric} \\ D^{\top} y > 0}}
+  \frac{c^{\top} y}{D^{\top} y} ,
+  \qquad
+  \mathrm{LP} = \min_{\substack{y \text{ a metric} \\ D^{\top} y > 0}}
+  \frac{c^{\top} y}{D^{\top} y} ,
+\]
+where the second equality is \cref{L06:lem:ratio}. The relaxation simply
+drops the requirement that the metric be a cut metric, and
+$\mathrm{LP} \le \Phi^*$. To compare the two minima, we first replace the
+discrete set of cut metrics by a convex set.
+
+\begin{definition}\label{L07:def:cutcone}
+The \emph{cut cone} on $V = \{1, \dots, n\}$ is
+\[
+  K_n \coloneqq \Bigl\{ \sum_{S \subseteq V} \alpha_S \delta_S :
+  \alpha_S \ge 0 \text{ for all } S \Bigr\} .
+\]
+The \emph{metric cone} $M_n$ is the set of all metrics on $V$.
+\end{definition}
+
+The metric cone is closed under nonnegative scaling and under addition, and
+every cut metric is a metric. Since $K_n$ is generated by cut metrics, it
+follows that $K_n \subseteq M_n$.
+
+\subsection{The cut cone is the set of \texorpdfstring{$\ell_1$}{l1} metrics}
+
+A metric $d$ on $V$ is \emph{$\ell_1$-embeddable} if there are an integer
+$m \ge 1$ and a map $\varphi \colon V \to \R^m$ with
+$d(i, j) = \norm{\varphi(i) - \varphi(j)}_1 = \sum_{t=1}^m
+\abs{\varphi_t(i) - \varphi_t(j)}$ for all $i, j \in V$. Here $\ell_1$ is
+the Manhattan metric.
+
+\begin{theorem}\label{L07:thm:cutcone}
+A metric $d$ on $V$ lies in the cut cone $K_n$ if and only if it is
+$\ell_1$-embeddable.
+\end{theorem}
+
+\begin{proof}
+\emph{Cut cone to $\ell_1$.} Let $d = \sum_S \alpha_S \delta_S$ with
+$\alpha_S \ge 0$, and let $S_1, \dots, S_m$ be the sets with
+$\alpha_S > 0$ (if there are none, then $d = 0$ and a constant map to $\R$
+works). Use one coordinate for each of them, and map
+\[
+  \varphi(i) = \bigl( \alpha_{S_1} \one(i \in S_1), \dots,
+  \alpha_{S_m} \one(i \in S_m) \bigr) .
+\]
+Then
+\[
+  \norm{\varphi(i) - \varphi(j)}_1
+  = \sum_{t=1}^m \alpha_{S_t} \abs{\one(i \in S_t) - \one(j \in S_t)}
+  = \sum_{t=1}^m \alpha_{S_t} \delta_{S_t}(i, j) = d(i, j) .
+\]
+
+\emph{$\ell_1$ to cut cone.} Since
+$\norm{\varphi(i) - \varphi(j)}_1$ is the sum over the coordinates of
+$\abs{\varphi_t(i) - \varphi_t(j)}$, and $K_n$ is closed under addition, it
+suffices to treat one coordinate, that is, a metric
+$d(i, j) = \abs{x_i - x_j}$ given by values $x_i \in \R$. Order the
+vertices as $u_1, \dots, u_n$ with $x_{u_1} \le \dots \le x_{u_n}$, and let
+$S_t = \{u_1, \dots, u_t\}$. For $a < b$, the pair $u_a, u_b$ is separated
+by $S_t$ exactly when $a \le t < b$, so
+\[
+  \sum_{t=1}^{n-1} (x_{u_{t+1}} - x_{u_t}) \, \delta_{S_t}(u_a, u_b)
+  = \sum_{t=a}^{b-1} (x_{u_{t+1}} - x_{u_t})
+  = x_{u_b} - x_{u_a} = d(u_a, u_b) .
+\]
+This writes $d$ as a nonnegative combination of the cut metrics
+$\delta_{S_t}$.
+\end{proof}
+
+\begin{example}\label{L07:ex:line}
+Take four points $i, j, k, l$ on the line, with values $x_i = 0.3$,
+$x_j = x_k = 0.7$ and $x_l = 1.4$, so that, for example,
+$d(i, j) = \abs{0.3 - 0.7} = 0.4$ and $d(l, j) = 0.7$. With
+$S_1 = \{i\}$ and $S_2 = \{i, j, k\}$ (\cref{L07:fig:line}),
+\[
+  d = (0.7 - 0.3) \, \delta_{S_1} + (1.4 - 0.7) \, \delta_{S_2} ;
+\]
+the cut $\{i, j\}$ between $j$ and $k$ gets coefficient $0.7 - 0.7 = 0$.
+For instance, $d(i, l) = 0.4 + 0.7 = 1.1$, since both cuts separate $i$
+from $l$.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=5cm, y=1cm, every node/.style={font=\small},
+    v/.style={circle, fill, inner sep=1.4pt}]
+  \draw[->] (0.15, 0) -- (1.6, 0);
+  \foreach \x/\l in {0.3/0.3, 0.7/0.7, 1.4/1.4} {
+    \draw (\x, -0.08) -- (\x, 0.08);
+    \node[below] at (\x, -0.1) {$\l$};
+  }
+  \node[v, label=above:$i$] at (0.3, 0) {};
+  \node[v, label={[xshift=-5pt]above:$j$}] at (0.69, 0) {};
+  \node[v, label={[xshift=5pt]above:$k$}] at (0.71, 0) {};
+  \node[v, label=above:$l$] at (1.4, 0) {};
+  \draw[dashed] (0.5, -0.7) -- (0.5, 0.9);
+  \node[above] at (0.5, 0.9) {$\delta_{S_1}$};
+  \draw[dashed] (1.05, -0.7) -- (1.05, 0.9);
+  \node[above] at (1.05, 0.9) {$\delta_{S_2}$};
+\end{tikzpicture}
+\caption{The metric of \cref{L07:ex:line}: points $i$, $j$, $k$, $l$ at
+$0.3$, $0.7$, $0.7$, $1.4$, and the two cuts $S_1 = \{i\}$ (weight $0.4$)
+and $S_2 = \{i, j, k\}$ (weight $0.7$).}
+\label{L07:fig:line}
+\end{figure}
+
+\begin{remark}\label{L07:rem:algorithmic}
+The proof is algorithmic. Given an embedding $\varphi \colon V \to \R^m$,
+sorting each coordinate writes
+$\norm{\varphi(i) - \varphi(j)}_1 = \sum_S \alpha_S \delta_S(i, j)$ with at
+most $m(n - 1)$ cuts, in $O(m n \log n)$ time.
+\end{remark}
+
+\begin{corollary}\label{L07:cor:l1}
+The optimum of the generalized sparsest cut problem is
+\[
+  \Phi^* = \min \Bigl\{ \frac{c^{\top} d}{D^{\top} d} :
+  d \text{ is } \ell_1\text{-embeddable},\ D^{\top} d > 0 \Bigr\} .
+\]
+Moreover, if $d = \sum_S \alpha_S \delta_S$ with $\alpha_S \ge 0$ and
+$D^{\top} d > 0$, then some $S$ with $\alpha_S > 0$ and
+$D^{\top} \delta_S > 0$ has $\Phi(S) \le c^{\top} d / D^{\top} d$.
+\end{corollary}
+
+\begin{proof}
+Cut metrics are $\ell_1$-embeddable, so the minimum is at most $\Phi^*$.
+Conversely, let $d$ be $\ell_1$-embeddable with $D^{\top} d > 0$. By
+\cref{L07:thm:cutcone}, $d = \sum_S \alpha_S \delta_S$ with
+$\alpha_S \ge 0$. By linearity,
+\[
+  \frac{c^{\top} d}{D^{\top} d}
+  = \frac{\sum_S \alpha_S \, c^{\top} \delta_S}{\sum_S \alpha_S \, D^{\top} \delta_S}
+  \ge \min_{S :\ \alpha_S > 0,\ D^{\top} \delta_S > 0}
+  \frac{c^{\top} \delta_S}{D^{\top} \delta_S} ,
+\]
+because the terms with $D^{\top} \delta_S = 0$ only add nonnegative amounts
+to the numerator, and a ratio of sums of nonnegative terms is at least the
+smallest termwise ratio among the terms with positive denominators. The
+right side is $\Phi(S)$ for the minimizing $S$, which proves both claims.
+\end{proof}
+
+So the sparsest cut is a minimum over $\ell_1$-embeddable metrics, and the
+metric relaxation is the same minimum over all metrics. The integrality gap
+measures how far metrics are from $\ell_1$.
+
+\subsection{Bourgain's theorem and the rounding}
+
+A map $\varphi \colon V \to \R^m$ is an embedding of a metric $y$ into
+$\ell_1$ with \emph{distortion} $\beta \ge 1$ if
+$y_{ij}/\beta \le \norm{\varphi(i) - \varphi(j)}_1 \le y_{ij}$ for all
+$i, j \in V$. Bourgain's theorem says that every finite metric is close to
+an $\ell_1$ metric.
+
+\begin{theorem}[Bourgain~{\cite{bourgain1985lipschitz}}]\label{L07:thm:bourgain}
+There is an absolute constant $C$ such that every metric $y$ on $n \ge 2$
+points embeds into $\ell_1$ with distortion at most $C \log n$, in
+dimension $m = O(\log^2 n)$. Such an embedding can be computed by a
+randomized polynomial-time algorithm~\cite{linial1995geometry}.
+\end{theorem}
+
+We prove the theorem in \cref{L07:subsec:proof}, with
+$C \log n = \added{88 \lfloor \log_2 n \rfloor}$. First we use it to round
+the metric relaxation.
+
+\begin{corollary}[Linial, London and Rabinovich~{\cite{linial1995geometry}}]\label{L07:cor:approx}
+There is a randomized polynomial-time $O(\log n)$-approximation algorithm
+for the generalized sparsest cut problem.
+\end{corollary}
+
+\begin{proof}
+Solve \eqref{L07:eq:lp} and let $y^*$ be an optimal solution, so
+$\mathrm{LP} = c^{\top} y^* / D^{\top} y^*$ with $D^{\top} y^* = 1$. Let
+$\varphi$ be the embedding of $y^*$ given by \cref{L07:thm:bourgain}, with
+distortion $\beta = O(\log n)$, and let $d$ be the $\ell_1$ metric
+$d(i, j) = \norm{\varphi(i) - \varphi(j)}_1$. Since $d \le y^*$ and
+$d \ge y^*/\beta$ entrywise, and $c, D \ge 0$, we have
+$c^{\top} d \le c^{\top} y^*$ and $D^{\top} d \ge D^{\top} y^* / \beta > 0$.
+Hence
+\[
+  \mathrm{LP} = \frac{c^{\top} y^*}{D^{\top} y^*}
+  \ge \frac{c^{\top} d}{D^{\top} d} \cdot \frac{1}{\beta} .
+\]
+Decompose $d = \sum_S \alpha_S \delta_S$ as in the proof of
+\cref{L07:thm:cutcone} (\cref{L07:rem:algorithmic}). By
+\cref{L07:cor:l1}, the best of these cuts $S^*$ satisfies
+\[
+  \Phi(S^*) \le \frac{c^{\top} d}{D^{\top} d} \le \beta \cdot \mathrm{LP}
+  \le \beta \cdot \Phi^* = O(\log n) \cdot \Phi^* .
+\]
+\added{The random embedding of \cref{L07:subsec:proof} has the required
+distortion with probability at least $1 - 1/n$; the distortion can be
+computed, and the construction is repeated until it succeeds.}
+\end{proof}
+
+In short, Bourgain's theorem says that for every metric $y$ there is an
+$\ell_1$ metric $d$ that is multiplicatively close to $y$, and the sparsest
+cut problem is rounded by this embedding of $y$ into $d$.
+
+\subsection{Proof of Bourgain's theorem}\label{L07:subsec:proof}
+
+There are several proofs; we give Bourgain's original one, almost. Fix a
+metric $y$ on $V$, $n \ge 2$. For $x \in V$ and a nonempty set
+$A \subseteq V$, write $y(x, A) = \min_{u \in A} y_{xu}$ for the distance
+from $x$ to $A$. The embedding has $\lfloor \log_2 n \rfloor$ groups of
+$\Theta(\log n)$ coordinates each.
+
+\begin{algorithm}[Bourgain's embedding]\label{L07:alg:bourgain}
+Let \added{$p_0 = 1/11$, $L = \lfloor \log_2 n \rfloor$ and
+$T = \lceil 32 \ln n / p_0 \rceil$.} For each scale $g = 1, \dots, L$ and
+each repetition $\rho = 1, \dots, T$, pick a random set
+$R_{g, \rho} \subseteq V$ that contains each point independently with
+probability $2^{-g}$, so that $\E \abs{R_{g, \rho}} = n/2^g$, and set
+\[
+  \varphi_{g, \rho}(i) = y(i, R_{g, \rho}) \quad \text{for all } i \in V ,
+\]
+\added{with $\varphi_{g, \rho} \equiv 0$ if $R_{g, \rho} = \emptyset$}.
+Output $\varphi = (\varphi_{g, \rho})_{g, \rho} \colon V \to \R^{LT}$.
+\end{algorithm}
+
+\begin{claim}\label{L07:claim:bounds}
+For all $i, j \in V$:
+\begin{enumerate}
+  \item[(**)] with probability $1$,
+    $\norm{\varphi(i) - \varphi(j)}_1 \le LT \cdot y_{ij}$, where
+    $LT = \Theta(\log^2 n)$;
+  \item[(*)] with probability at least \added{$1 - 1/n$}, simultaneously for
+    all pairs, $\norm{\varphi(i) - \varphi(j)}_1 \ge \added{(p_0 T/8)} \cdot
+    y_{ij} = \Omega(\log n) \cdot y_{ij}$.
+\end{enumerate}
+\end{claim}
+
+Given the claim, $\varphi / (LT)$ has distortion at most
+$LT / (p_0 T / 8) = 8L/p_0 = 88 \lfloor \log_2 n \rfloor$ with probability
+at least $1 - 1/n$, which proves \cref{L07:thm:bourgain}.
+
+\begin{proof}[Proof of (**)]
+Let $A \subseteq V$ be nonempty, and let $u \in A$ attain $y(j, A)$. Then
+$y(i, A) \le y_{iu} \le y_{ij} + y(j, A)$, and symmetrically, so
+$\abs{y(i, A) - y(j, A)} \le y_{ij}$. Every one of the $LT$ coordinates
+therefore contributes at most $y_{ij}$.
+\end{proof}
+
+It remains to show that the embedding gives a reasonable contribution to
+every distance. Fix $i \ne j$ with $y_{ij} > 0$ (pairs at distance $0$
+satisfy (*) trivially). Write $B(x, r) = \{u : y_{xu} \le r\}$ for the
+closed ball and $B^\circ(x, r) = \{u : y_{xu} < r\}$ for the open ball.
+For each $t \ge 0$ with $2^t \le n$, let
+\[
+  r_t = \min\bigl\{ r \ge 0 : \abs{B(i, r)} \ge 2^t \text{ and }
+  \abs{B(j, r)} \ge 2^t \bigr\}
+\]
+be the smallest radius at which both balls have at least $2^t$ points.
+Then $r_0 = 0 \le r_1 \le r_2 \le \dots$. While $r_t < y_{ij}/4$, the balls
+$B(i, r_t)$ and $B(j, r_t)$ are disjoint, since a common point $u$ would
+give $y_{ij} \le y_{iu} + y_{uj} < y_{ij}/2$, so they contain at least
+$2^{t+1}$ points and $t + 1 \le \log_2 n$. \added{Hence $r_L \ge y_{ij}/4$,
+and $f = \min\{t \ge 1 : r_t \ge y_{ij}/4\}$ satisfies $1 \le f \le L$.} We
+truncate the last radius: let $\hat r_t = r_t$ for $0 \le t < f$ and
+$\hat r_f = y_{ij}/4$. Then
+\[
+  0 = \hat r_0 \le \hat r_1 \le \dots \le \hat r_{f-1} < \hat r_f = \frac{y_{ij}}{4} .
+\]
+
+\begin{claim}\label{L07:claim:good}
+Let $1 \le t \le f$ and let $R$ contain each point independently with
+probability $2^{-t}$. With probability at least $p_0$ (a \emph{good
+event}), $\abs{y(i, R) - y(j, R)} \ge \hat r_t - \hat r_{t-1}$, with
+$R \neq \emptyset$.
+\end{claim}
+
+\begin{proof}
+\emph{One open ball is small.} One of $B^\circ(i, \hat r_t)$ and
+$B^\circ(j, \hat r_t)$ has fewer than $2^t$ points: the radius $\hat r_t$
+is determined by one of the two vertices. Indeed,
+\added{if $\hat r_t < r_t$, then by the minimality of $r_t$ one of the closed
+balls of radius $\hat r_t$ already has fewer than $2^t$ points. If
+$\hat r_t = r_t$ and both open balls had at least $2^t$ points, then, since
+an open ball is the increasing union of the closed balls of smaller radius
+and $V$ is finite, both closed balls of some radius $r < r_t$ would have
+at least $2^t$ points, contradicting the minimality of $r_t$.} The roles
+of $i$ and $j$ are symmetric, so we may assume that
+$\abs{B^\circ(i, \hat r_t)} < 2^t$.
+
+\emph{The other ball is large and disjoint.} We have
+$\abs{B(j, \hat r_{t-1})} \ge 2^{t-1}$ by the definition of $r_{t-1}$. A
+point $u$ in both $B^\circ(i, \hat r_t)$ and $B(j, \hat r_{t-1})$ would give
+$y_{ij} \le y_{iu} + y_{uj} < \hat r_t + \hat r_{t-1} < y_{ij}/2$, so the
+two balls are disjoint (\cref{L07:fig:balls}).
+
+\emph{The good event.} Let $\mathcal{G}$ be the event that $R$ misses
+$B^\circ(i, \hat r_t)$ and hits $B(j, \hat r_{t-1})$. The two balls are
+disjoint and $R$ picks points independently, so
+\[
+  \Pr[\mathcal{G}]
+  \ge \Bigl(1 - \frac{1}{2^t}\Bigr)^{2^t}
+      \Bigl(1 - \Bigl(1 - \frac{1}{2^t}\Bigr)^{2^{t-1}}\Bigr)
+  \ge \frac14 \bigl(1 - e^{-1/2}\bigr) \ge \frac{1}{11} = p_0 ,
+\]
+\added{using $(1 - x)^{1/x} \ge 1/4$ for $0 < x \le 1/2$ and
+$(1 - x)^{1/(2x)} \le e^{-1/2}$.} On $\mathcal{G}$, the set $R$ is nonempty,
+every point of $R$ is at distance at least $\hat r_t$ from $i$, and some
+point of $R$ is within $\hat r_{t-1}$ of $j$. So $y(i, R) \ge \hat r_t$ and
+$y(j, R) \le \hat r_{t-1}$, and the coordinate given by $R$ satisfies
+$\abs{y(i, R) - y(j, R)} \ge \hat r_t - \hat r_{t-1}$.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small},
+    v/.style={circle, fill, inner sep=1.3pt},
+    r/.style={rectangle, draw, thick, inner sep=2pt}]
+  \draw[dashed] (0,0) circle (1.3);
+  \draw (5,0) circle (0.9);
+  \node[v, label=below:$i$] at (0,0) {};
+  \node[v, label=below:$j$] at (5,0) {};
+  \node[v] at (0.5, 0.6) {};
+  \node[v] at (-0.6, -0.4) {};
+  \node[v] at (4.6, 0.4) {};
+  \node[v] at (5.4, -0.3) {};
+  \node[r] at (5.3, 0.5) {};
+  \node[r] at (2.3, 1.1) {};
+  \node[r] at (-2.0, -0.5) {};
+  \node at (0, -1.75) {$B^\circ(i, \hat r_t)$: missed by $R$};
+  \node at (5, -1.35) {$B(j, \hat r_{t-1})$: hit by $R$};
+\end{tikzpicture}
+\caption{The good event of \cref{L07:claim:good}. The open ball around $i$
+has fewer than $2^t$ points, the closed ball around $j$ has at least
+$2^{t-1}$ points, and the two balls are disjoint. Squares are points of
+$R$.}
+\label{L07:fig:balls}
+\end{figure}
+
+\begin{proof}[Proof of (*)]
+Fix a pair $i, j$ with $y_{ij} > 0$ and a scale $t \in \{1, \dots, f\}$.
+The $T$ coordinates of scale $t$ are independent, and by
+\cref{L07:claim:good} each is good with probability at least $p_0$, so a
+constant fraction of them are good with high probability. \added{By the
+Chernoff bound, fewer than $p_0 T / 2$ of them are good with probability at
+most $\exp(-p_0 T / 8) \le n^{-4}$. A union bound over fewer than $n^2/2$
+pairs and at most $\log_2 n$ scales bounds the probability that this
+happens for some pair and some scale by
+$(\log_2 n)/(2n^2) \le 1/n$.} Outside this event, every pair $i, j$ gets a
+contribution of at least $(p_0 T/2)(\hat r_t - \hat r_{t-1})$ from scale
+$t$, for every $t \le f$. Summing over all sampling scales, the sum
+telescopes:
+\[
+  \norm{\varphi(i) - \varphi(j)}_1
+  \ge \frac{p_0 T}{2} \Bigl[ (\hat r_1 - \hat r_0) + (\hat r_2 - \hat r_1)
+  + \dots + \Bigl(\frac{y_{ij}}{4} - \hat r_{f-1}\Bigr) \Bigr]
+  = \frac{p_0 T}{8} \, y_{ij} = \Omega(y_{ij} \log n) .
+\]
+This proves (*), and Bourgain's theorem follows by scaling down by
+$LT = \Theta(\log^2 n)$.
+\end{proof}
+
+\subsection{Remarks}
+
+\begin{remark}\label{L07:rem:lp}
+A similar argument shows that the same map $\varphi$, suitably scaled, is
+an embedding with distortion $O(\log n)$ into $\ell_p$ for every
+$p \ge 1$. \added{Each coordinate is at most $y_{ij}$, so
+$\norm{\varphi(i) - \varphi(j)}_p \le (LT)^{1/p} y_{ij}$; by H\"older's
+inequality,
+$\norm{\varphi(i) - \varphi(j)}_p \ge (LT)^{1/p - 1}
+\norm{\varphi(i) - \varphi(j)}_1 \ge (LT)^{1/p - 1} (p_0 T/8)\, y_{ij}$.
+The ratio of the two bounds is again $8L/p_0$.}
+\end{remark}
+
+\begin{remark}\label{L07:rem:trees}
+A different proof of an $O(\log n)$-distortion embedding into $\ell_1$
+follows from approximating metrics by random distributions over trees. This
+technique is due to Bartal~\cite{bartal1996probabilistic}, and the
+distortion $O(\log n)$ to Fakcharoenphol, Rao and
+Talwar~\cite{fakcharoenphol2004tight}.
+\end{remark}
+
+\begin{remark}\label{L07:rem:logk}
+The proof of \cref{L07:cor:approx} needs the lower bound
+$\norm{\varphi(i) - \varphi(j)}_1 \ge y_{ij} / O(\log k)$ only for the
+pairs with $D_{ij} > 0$, while the upper bound must hold for all pairs.
+This reduces $\log n$ to $\log k$. \added{Let $\mathcal{T}$ be the set of
+at most $2k$ vertices that occur in a pair with $D_{ij} > 0$, and run
+\cref{L07:alg:bourgain} with the sets $R_{g, \rho}$ sampled from
+$\mathcal{T}$ only, with $\abs{\mathcal{T}}$ in place of $n$ in $L$ and
+$T$. The proof of (**) is unchanged, and the proof of (*), with balls
+restricted to $\mathcal{T}$, applies to pairs $i, j \in \mathcal{T}$. The
+distortion on the demand pairs is then
+$O(\log \abs{\mathcal{T}}) = O(\log k)$, and the proof of
+\cref{L07:cor:approx} gives an $O(\log k)$-approximation.}
+\end{remark}
+
+\begin{remark}\label{L07:rem:gap}
+The integrality gap of the metric relaxation is $\Omega(\log n)$ already
+for uniform demands, by \cref{L06:thm:gap}. The uniform problem is a
+special case of the generalized one, so the lower bound on the gap holds
+here too, and the rounding above is optimal up to the constant for this
+relaxation. Better relaxations use semidefinite programs, which capture
+spectral information; eigenvalue methods are the subject of
+\cref{ch:L08}, and semidefinite programs for sparsest cut that of
+\cref{ch:L10,ch:L11}.
+\end{remark}

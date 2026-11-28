@@ -1,0 +1,877 @@
+\section{Max-Cut: Integrality Gaps and Rounding Gaps}\label{ch:L05}
+\chaptersource{Lecture of September 10, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+The Goemans--Williamson algorithm of \cref{ch:L04} cuts, in expectation, at
+least $\alpha_{\mathrm{GW}} \approx 0.878$ times the value of a semidefinite
+relaxation of Max-Cut; this lecture asks whether a better rounding of the same
+relaxation could do better. Integrality gaps, graphs whose max-cut is much
+smaller than the value of the relaxation, limit what any rounding can achieve.
+Odd cycles show that the guarantee $1 - O(\sqrt{\varepsilon})$ on graphs of
+value $1 - \varepsilon$ has the right form, and the construction of Feige and
+Schechtman~\cite{feige2002optimality} on the high-dimensional sphere shows
+that no rounding of this relaxation beats the ratio $\alpha_{\mathrm{GW}}$.
+Rounding gaps are graphs on which the relaxation is exact but the random
+hyperplane rounding of an optimal solution still loses the factor
+$\alpha_{\mathrm{GW}}$. We prove Karloff's theorem~\cite{karloff1999how} that
+such graphs exist, using a construction on the hypercube and a basic fact
+from Fourier analysis on the hypercube (\cref{ch:L16}).
+
+\subsection{The Goemans--Williamson algorithm, revisited}
+
+Until weighted graphs are introduced in \cref{L05:def:weighted}, $G = (V, E)$
+is an undirected graph without loops or parallel edges, with $n = |V|$
+vertices and $m = |E| \ge 1$ edges. We write $\{u, v\} \sim E$ for an edge
+chosen uniformly at random from $E$. Identifying a finite set with the uniform
+distribution on it turns averages over the set into expectations, and we use
+this throughout.
+
+As in \cref{ch:L04}, Max-Cut is the quadratic program
+\begin{equation}\label{L05:eq:qp}
+  \operatorname{maxcut}(G)
+  = \max_{x \in \{\pm 1\}^V} \frac{1}{4m} \sum_{\{u, v\} \in E} (x_u - x_v)^2
+  = \max_{x \in \{\pm 1\}^V} \Bigl( \frac12 - \frac12 \E_{\{u, v\} \sim E} x_u x_v \Bigr),
+\end{equation}
+where we used $(x_u - x_v)^2 = 2 - 2 x_u x_v$ for $x_u, x_v \in \{\pm 1\}$.
+Replacing the rank-one matrix $x x^{\top}$ by an arbitrary positive
+semidefinite matrix with unit diagonal gives the semidefinite relaxation
+\begin{equation}\label{L05:eq:sdp}
+  \mathrm{SDP}(G) \coloneqq \max \Bigl\{ \frac12 - \frac12 \E_{\{u, v\} \sim E} X_{uv}
+  \;:\; X \in \R^{V \times V} \text{ symmetric},\ X \succeq 0,\
+  X_{uu} = 1 \text{ for all } u \in V \Bigr\} .
+\end{equation}
+A symmetric matrix $X$ is positive semidefinite with unit diagonal if and only
+if $X_{uv} = \ip{z_u}{z_v}$ for some unit vectors $z_u \in \R^n$: one direction
+is the Cholesky factorization $X = Z Z^{\top}$ of \cref{ch:L04}, and
+conversely $w^{\top} X w = \norm{\sum_u w_u z_u}_2^2 \ge 0$. Hence the
+semidefinite program assigns a unit vector to each vertex, and
+\begin{equation}\label{L05:eq:sdp-vec}
+  \mathrm{SDP}(G) = \max \Bigl\{ \frac12 - \frac12 \E_{\{u, v\} \sim E} \ip{z_u}{z_v}
+  \;:\; z_u \in \mathbb{S}^{n-1} \text{ for all } u \in V \Bigr\} ,
+\end{equation}
+where $\mathbb{S}^{d-1} = \{ z \in \R^d : \norm{z}_2 = 1 \}$ denotes the unit
+sphere of $\R^d$. We call such an assignment $u \mapsto z_u$ a \emph{solution}
+or an \emph{embedding}. Since $X = x x^{\top}$ is feasible for every
+$x \in \{\pm 1\}^V$, we have $\mathrm{SDP}(G) \ge \operatorname{maxcut}(G)$.
+
+The Goemans--Williamson algorithm~\cite{goemans1995improved} rounds a solution
+as follows.
+
+\begin{algorithm}[Random hyperplane rounding]\label{L05:alg:gw}
+Input: a feasible solution $X$ of~\eqref{L05:eq:sdp}.
+\begin{enumerate}
+\item Compute $Z \in \R^{V \times n}$ with $X = Z Z^{\top}$ (Cholesky
+  factorization), and let $z_u$ be the row of $Z$ indexed by $u$, so that
+  $X_{uv} = \ip{z_u}{z_v}$ and $\norm{z_u}_2 = 1$.
+\item Choose a standard Gaussian vector $g = (g_1, \dots, g_n)$.
+\item Output $x \in \{\pm 1\}^V$ with $x_u = \sign(\ip{g}{z_u})$ for all
+  $u \in V$.
+\end{enumerate}
+\end{algorithm}
+
+By Sheppard's formula (\cref{ch:L04}), for every pair $u, v \in V$,
+\begin{equation}\label{L05:eq:sheppard}
+  \E_x\Bigl[ \frac12 - \frac12 x_u x_v \Bigr] = \Pr[x_u \ne x_v]
+  = \frac{\arccos(X_{uv})}{\pi} .
+\end{equation}
+In particular, if $\frac12 - \frac12 X_{uv} = 1 - \eta$, then
+$\E_x[\frac12 - \frac12 x_u x_v] \ge 1 - 2\sqrt{\eta}$. Thus an edge whose
+endpoints have inner product $\rho \in [-1, 1]$ contributes $\frac12 -
+\frac12 \rho$ to the objective of the semidefinite program and
+$\arccos(\rho)/\pi$ to the expected value of the rounded cut. The worst ratio
+of the two defines the constant of the algorithm.
+
+\begin{definition}\label{L05:def:alpha}
+For $\rho \in [-1, 1)$ let
+\[
+  \gamma(\rho) \coloneqq \frac{\arccos(\rho)/\pi}{\frac12 - \frac12 \rho} .
+\]
+Let $\alpha_{\mathrm{GW}} \coloneqq \min_{-1 \le \rho < 1} \gamma(\rho)$, and let
+$\rho_*$ be a point at which the minimum is attained.
+\end{definition}
+
+The minimum exists, because $\gamma$ is continuous on $[-1, 1)$ and tends to
+$+\infty$ as $\rho \to 1$. With $\theta = \arccos \rho \in (0, \pi]$ we have
+$\gamma(\rho) = 2\theta / (\pi (1 - \cos\theta))$, so $\alpha_{\mathrm{GW}}$ is
+the constant of \cref{ch:L04}. \added{The minimum is attained at exactly one
+point. Indeed, the derivative of $2\theta / (\pi (1 - \cos\theta))$ in $\theta$
+has the sign of $\varphi(\theta) = 1 - \cos\theta - \theta \sin\theta$. Since
+$\varphi(0) = 0$ and $\varphi'(\theta) = -\theta \cos\theta$, the function
+$\varphi$ is negative on $(0, \pi/2]$ and strictly increasing on $[\pi/2, \pi]$,
+with $\varphi(\pi) = 2$. So $\varphi$ has exactly one zero, at which $\gamma$,
+as a function of $\theta$, changes from decreasing to increasing.} Numerically, $\rho_* \approx -0.689$
+and $\alpha_{\mathrm{GW}} \approx 0.878$. Averaging
+\eqref{L05:eq:sheppard} over the edges shows that the rounding of an optimal
+solution outputs a cut of expected value
+$\E_x\bigl[\frac12 - \frac12 \E_{\{u, v\} \sim E} x_u x_v\bigr] \ge
+\alpha_{\mathrm{GW}} \, \mathrm{SDP}(G)$.
+
+This raises two questions: whether some algorithm for Max-Cut does better,
+and, more modestly, whether some other rounding of the same semidefinite
+program does better. We explore them through \emph{gaps}: graphs on which the
+relaxation, or its rounding, provably loses.
+
+\subsection{Integrality gaps and odd cycles}
+
+The first question is how far $\mathrm{SDP}(G)$ can be from
+$\operatorname{maxcut}(G)$.
+
+\begin{definition}\label{L05:def:integrality-gap}
+The \emph{integrality gap} of the semidefinite program~\eqref{L05:eq:sdp} on a
+graph $G$ is the ratio $\operatorname{maxcut}(G) / \mathrm{SDP}(G)$, a number
+in $(0, 1]$. The
+integrality gap of the semidefinite program is the infimum of this ratio over
+all graphs with at least one edge.
+\end{definition}
+
+No rounding of a solution can produce a cut better than
+$\operatorname{maxcut}(G)$, so on a graph with integrality gap $\beta$ no
+rounding guarantees more than $\beta \cdot \mathrm{SDP}(G)$. In the other
+direction, the Goemans--Williamson analysis shows that the integrality gap is
+at least $\alpha_{\mathrm{GW}}$.
+
+\begin{lemma}[Qualitative integrality gap]\label{L05:lem:odd-cycle}
+For an integer $k \ge 1$, let $C_{2k+1}$ be the cycle on the
+\added{$2k+1$} vertices $0, 1, \dots, 2k$, with the edges $\{j, j+1\}$ for
+$0 \le j < 2k$ and the edge $\{2k, 0\}$. Then
+$\mathrm{SDP}(C_{2k+1}) \ge 1 - O(1/k^2)$; more precisely,
+\added{\[
+  \mathrm{SDP}(C_{2k+1}) \ge \frac12 + \frac12 \cos\frac{\pi}{2k+1}
+  \ge 1 - \frac{\pi^2}{4 (2k+1)^2} .
+\]}
+On the other hand, $\operatorname{maxcut}(C_{2k+1}) = 1 - \frac{1}{2k+1}$.
+\end{lemma}
+
+\begin{proof}
+\added{Every cut crosses a closed walk an even number of times, so no cut
+cuts all $2k+1$ edges of the odd cycle, and
+$\operatorname{maxcut}(C_{2k+1}) \le \frac{2k}{2k+1}$. Putting the even
+vertices on one side and the odd vertices on the other cuts every edge except
+$\{2k, 0\}$, so equality holds.}
+
+To bound $\mathrm{SDP}(C_{2k+1})$ from below, we must exhibit a solution, that
+is, unit vectors $z_0, \dots, z_{2k}$, with $\E_{\{u, v\} \sim E}
+\ip{z_u}{z_v} \le -(1 - O(1/k^2))$. So the two endpoints of every edge must be
+placed at an obtuse angle as close to $\pi$ as possible. We divide the unit
+circle of $\R^2$ into $2k+1$ equal sectors and set, with $\phi = 2\pi/(2k+1)$,
+\[
+  z_j \coloneqq \bigl( \cos(jk\phi), \sin(jk\phi) \bigr) \in \mathbb{S}^1
+  \qquad (j \in \mathbb{Z}),
+\]
+padded with zeros to vectors of $\R^{2k+1}$. Thus vertex $j$ sits at the
+$(jk \bmod (2k+1))$-th of the $2k+1$ equally spaced points of the circle.
+Since $\gcd(k, 2k+1) = 1$, the map $j \mapsto jk \bmod (2k+1)$ is a bijection
+of $\{0, 1, \dots, 2k\}$, so every point carries exactly one vertex
+(\cref{L05:fig:cycle}). Since $(2k+1) k\phi = 2\pi k$, the vector $z_j$
+depends only on $j \bmod (2k+1)$, and for every $j$ the vector $z_{j+1}$ is
+$z_j$ rotated by the angle
+\[
+  k\phi = \frac{2\pi k}{2k+1} = \pi - \frac{\pi}{2k+1} .
+\]
+This covers every edge of $C_{2k+1}$, including $\{2k, 0\}$. Hence the
+endpoints of every edge are at the angle $\pi - \frac{\pi}{2k+1}$, and
+\[
+  \E_{\{u, v\} \sim E} \ip{z_u}{z_v} = \cos\Bigl(\pi - \frac{\pi}{2k+1}\Bigr)
+  = -\cos\added{\Bigl(\frac{\pi}{2k+1}\Bigr)}
+  \le \added{-1 + \frac{\pi^2}{2(2k+1)^2}} ,
+\]
+\added{where we used $\cos x \ge 1 - x^2/2$}. By~\eqref{L05:eq:sdp-vec},
+$\mathrm{SDP}(C_{2k+1}) \ge \frac12 + \frac12 \cos\frac{\pi}{2k+1} \ge
+1 - \frac{\pi^2}{4(2k+1)^2}$.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.8, every node/.style={font=\small}]
+  \draw (0,0) circle (1);
+  \draw[thick] (0,0) -- (90:1);
+  \draw[thick] (0,0) -- (-73.64:1);
+  \draw[thick, dashed] (0,0) -- (253.64:1);
+  \draw[->] (90:0.28) arc[start angle=90, end angle=-73.64, radius=0.28];
+  \node at (8:0.5) {$\theta$};
+  \foreach \a/\j in {90/0, -73.64/1, 122.73/2, -40.91/3, 155.45/4, -8.18/5,
+                     188.18/6, 24.55/7, 220.91/8, 57.27/9, 253.64/10} {
+    \fill (\a:1) circle (0.9pt);
+    \node at (\a:1.16) {$\j$};
+  }
+\end{tikzpicture}
+\caption{The embedding of $C_{11}$ ($k = 5$) in the proof of
+\cref{L05:lem:odd-cycle}: vertex $j$ sits at the point
+$(5j \bmod 11) \cdot 2\pi/11$ of the circle, measured clockwise from the top.
+Each vertex is at the angle $\theta = 10\pi/11 = \pi - \pi/11$ from both of
+its neighbors. The solid radii show the edge $\{0, 1\}$, and the dashed
+radius points to vertex $10$, the other neighbor of~$0$.}
+\label{L05:fig:cycle}
+\end{figure}
+
+\begin{remark}\label{L05:rem:curve}
+In terms of a parameter $\varepsilon$, take $k$ of order $1/\sqrt{\varepsilon}$.
+Then the odd cycle has $\mathrm{SDP}(C_{2k+1}) \ge 1 - O(\varepsilon)$, while
+$\operatorname{maxcut}(C_{2k+1}) = 1 - \Theta(\sqrt{\varepsilon})$.
+\added{Precisely, with $\varepsilon_k = \pi^2/(4(2k+1)^2)$ we have
+$\mathrm{SDP}(C_{2k+1}) \ge 1 - \varepsilon_k$ and $\operatorname{maxcut}
+(C_{2k+1}) = 1 - (2/\pi)\sqrt{\varepsilon_k}$.} The Goemans--Williamson
+analysis turns a solution of value $1 - \varepsilon$ into a cut of expected
+value at least $1 - 2\sqrt{\varepsilon}$ (\cref{ch:L04}). So the odd cycles
+give an integrality gap that matches this approximation curve qualitatively:
+no rounding of the semidefinite program improves the loss $O(\sqrt{\varepsilon})$
+to $o(\sqrt{\varepsilon})$.
+\end{remark}
+
+\subsection{The Feige--Schechtman integrality gap}
+
+The odd cycles are embedded on the circle, the unit sphere of $\R^2$. A
+higher-dimensional generalization of this construction, due to Feige and
+Schechtman~\cite{feige2002optimality}, gives integrality gap at most
+\added{$\alpha_{\mathrm{GW}} + \varepsilon$} for every $\varepsilon > 0$, which
+matches the Goemans--Williamson analysis exactly. The construction is a
+weighted graph, and we first extend the definitions to such graphs.
+
+\begin{definition}\label{L05:def:weighted}
+A \emph{weighted graph} $G = (V, \mathcal{E})$ consists of a finite set $V$ and
+a probability distribution $\mathcal{E}$ on $V \times V$ that is symmetric,
+$\mathcal{E}(u, v) = \mathcal{E}(v, u)$ for all $u, v$, and satisfies
+$\mathcal{E}(u, v) > 0$ for some $u \ne v$. We write $(u, v) \sim \mathcal{E}$
+for a random edge. Define
+\begin{align*}
+  \operatorname{maxcut}(G) &\coloneqq \max_{x \in \{\pm 1\}^V}
+    \E_{(u, v) \sim \mathcal{E}} \Bigl[ \frac12 - \frac12 x_u x_v \Bigr] , \\
+  \mathrm{SDP}(G) &\coloneqq \max \Bigl\{ \E_{(u, v) \sim \mathcal{E}}
+    \Bigl[ \frac12 - \frac12 X_{uv} \Bigr] \;:\; X \in \R^{V \times V}
+    \text{ symmetric},\ X \succeq 0, \\
+  &\hphantom{{}\coloneqq \max \Bigl\{ \E_{(u, v) \sim \mathcal{E}}
+    \Bigl[ \frac12 - \frac12 X_{uv} \Bigr] \;:\;}
+    X_{uu} = 1 \text{ for all } u \in V \Bigr\} .
+\end{align*}
+For a feasible $X$, let $\operatorname{alg}_{\mathrm{GW}}(G; X)$ be the
+expected value $\E_x \E_{(u, v) \sim \mathcal{E}}[\frac12 - \frac12 x_u x_v]$
+of the cut output by \cref{L05:alg:gw} on input $X$. For unit vectors
+$z_u$, $u \in V$, we write $\operatorname{alg}_{\mathrm{GW}}(G; z)$ for
+$\operatorname{alg}_{\mathrm{GW}}(G; X)$ with the Gram matrix
+$X_{uv} = \ip{z_u}{z_v}$.
+\end{definition}
+
+A graph $G = (V, E)$ is the weighted graph in which $(u, v) \sim \mathcal{E}$ is
+a uniformly random edge $\{u, v\} \sim E$ listed in a uniformly random order;
+for it, the definitions agree with~\eqref{L05:eq:qp} and~\eqref{L05:eq:sdp}.
+Pairs $(u, u)$, which are loops, are allowed, but they contribute nothing to
+either objective, since $x_u x_u = X_{uu} = 1$. As before, $X$ may be replaced
+by the Gram matrix of unit vectors $z_u$, and $\mathrm{SDP}(G) \ge
+\operatorname{maxcut}(G)$. The analysis of the rounding is edge by edge, so
+it applies verbatim: by~\eqref{L05:eq:sheppard} and \cref{L05:def:alpha},
+\[
+  \operatorname{alg}_{\mathrm{GW}}(G; X)
+  = \E_{(u, v) \sim \mathcal{E}} \frac{\arccos(X_{uv})}{\pi}
+  \ge \alpha_{\mathrm{GW}} \E_{(u, v) \sim \mathcal{E}}
+    \Bigl[ \frac12 - \frac12 X_{uv} \Bigr] ,
+\]
+because $\arccos(X_{uv})/\pi = \gamma(X_{uv}) (\frac12 - \frac12 X_{uv})$
+when $X_{uv} < 1$, and both sides vanish when $X_{uv} = 1$. For an optimal $X$
+this gives $\operatorname{maxcut}(G) \ge \operatorname{alg}_{\mathrm{GW}}(G; X)
+\ge \alpha_{\mathrm{GW}} \, \mathrm{SDP}(G)$. The integrality gap of a weighted
+graph is defined as in \cref{L05:def:integrality-gap}; it is at least
+$\alpha_{\mathrm{GW}}$.
+
+\begin{theorem}[Feige--Schechtman~{\cite{feige2002optimality}}]\label{L05:thm:fs}
+For every $\varepsilon > 0$ there is a weighted graph $G$ such that
+\[
+  \operatorname{maxcut}(G) \le (\alpha_{\mathrm{GW}} + \varepsilon)\, \mathrm{SDP}(G) .
+\]
+Consequently, the integrality gap of the semidefinite program over weighted
+graphs equals $\alpha_{\mathrm{GW}}$.
+\end{theorem}
+
+The proof is at the end of this subsection.
+
+\paragraph{Preliminary considerations.}
+Suppose that we construct a weighted graph $G$ together with an embedding
+$u \mapsto z_u \in \mathbb{S}^{d-1}$ such that every edge $(u, v)$ in the
+support of $\mathcal{E}$ has $\ip{z_u}{z_v} = \rho$, for one fixed
+$\rho \in [-1, 1)$. Then $\mathrm{SDP}(G) \ge \frac12 - \frac12 \rho$. For the
+integrality gap to be close to $\alpha_{\mathrm{GW}}$ when this embedding is
+optimal, we need $\operatorname{maxcut}(G)$ to be close to
+$\alpha_{\mathrm{GW}} (\frac12 - \frac12\rho)$. But the rounding of the
+embedding cuts each edge with probability $\arccos(\rho)/\pi$, so
+\[
+  \operatorname{maxcut}(G) \ge \operatorname{alg}_{\mathrm{GW}}(G; z)
+  = \frac{\arccos(\rho)}{\pi} = \gamma(\rho) \Bigl( \frac12 - \frac12 \rho \Bigr) .
+\]
+So we must have $\gamma(\rho)$ close to its minimum, that is, $\rho$ close to
+$\rho_*$, and the rounding must be nearly optimal:
+$\operatorname{alg}_{\mathrm{GW}} \approx \operatorname{maxcut}(G)$. The whole
+gap then lies between $\operatorname{maxcut}(G)$ and $\mathrm{SDP}(G)$, as in
+\cref{L05:fig:gaps}(a).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\small}]
+  \foreach \y/\lab in {0/(a), -1.9/(b)} {
+    \node[anchor=east] at (-0.4, \y) {\lab};
+    \draw (0, \y) -- (10, \y);
+    \draw (0, \y - 0.1) -- (0, \y + 0.1);
+    \draw (10, \y - 0.1) -- (10, \y + 0.1);
+    \node[below] at (0, \y - 0.1) {$0$};
+    \node[below] at (10, \y - 0.1) {$1$};
+    \fill (7.42, \y) circle (1.5pt);
+    \fill (8.45, \y) circle (1.5pt);
+    \draw (7.42, \y - 0.25) -- (7.42, \y - 0.35) -- (8.45, \y - 0.35) -- (8.45, \y - 0.25);
+    \node[below] at (7.935, \y - 0.35) {ratio $\alpha_{\mathrm{GW}}$};
+  }
+  \node[anchor=south east] at (7.5, 0.1)
+    {$\operatorname{alg}_{\mathrm{GW}} \approx \operatorname{maxcut}(G)$};
+  \node[anchor=south west] at (8.37, 0.1) {$\mathrm{SDP}(G)$};
+  \node[anchor=south east] at (7.5, -1.8) {$\operatorname{alg}_{\mathrm{GW}}$};
+  \node[anchor=south west] at (8.37, -1.8)
+    {$\operatorname{maxcut}(G) \approx \mathrm{SDP}(G)$};
+\end{tikzpicture}
+\caption{Where the factor $\alpha_{\mathrm{GW}}$ is lost. (a) An integrality
+gap instance: the rounding is nearly optimal, and the relaxation overestimates
+the max-cut. (b) A rounding gap instance: the relaxation is nearly exact, and
+the rounding of an optimal solution loses. In both constructions of this
+lecture the two values approach $\arccos(\rho_*)/\pi \approx 0.742$ and
+$\frac12 - \frac12 \rho_* \approx 0.845$.}
+\label{L05:fig:gaps}
+\end{figure}
+
+We define the graph directly through an embedding into a sphere.
+
+\begin{definition}\label{L05:def:embedded}
+An \emph{embedded graph} is a weighted graph $G = (V, \mathcal{E})$ together
+with a map $V \to \mathbb{S}^{d-1}$, $u \mapsto z_u$, for some $d \ge 1$. Its
+\emph{objective value} is
+\[
+  \operatorname{Obj}(G) \coloneqq \E_{(u, v) \sim \mathcal{E}}
+  \Bigl[ \frac12 - \frac12 \ip{z_u}{z_v} \Bigr] .
+\]
+\end{definition}
+
+\begin{proposition}\label{L05:prop:obj}
+For every embedded graph $G$, $\operatorname{Obj}(G) \le \mathrm{SDP}(G)$.
+\end{proposition}
+
+\begin{proof}
+The Gram matrix $X_{uv} = \ip{z_u}{z_v}$ is symmetric and positive
+semidefinite with unit diagonal, so it is feasible, and its objective value is
+$\operatorname{Obj}(G)$.
+\end{proof}
+
+To make $\operatorname{Obj}(G)$ close to $\frac12 - \frac12 \rho_*$, we must make
+$\ip{z_u}{z_v}$ close to $\rho_*$ for almost every edge.
+
+\paragraph{The sphere graph.}
+We first construct an infinite geometric graph and then discretize it. Its
+vertices are all the points of the unit sphere $\mathbb{S}^{d-1}$, and its
+edges form a symmetric probability distribution over pairs of unit vectors. Let
+$\sigma$ be the uniform probability measure on $\mathbb{S}^{d-1}$, so that
+$\sigma(A)$ is the fractional surface area of $A$.
+
+\begin{definition}\label{L05:def:sphere}
+Let $d \ge 2$ and $\rho \in (-1, 0]$. The \emph{sphere graph}
+$G^{\mathrm{sph}}_{d, \rho}$ has vertex set $\mathbb{S}^{d-1}$, embedded by
+the identity map, and edge distribution $\mathcal{E}^{\mathrm{sph}}_{d, \rho}$:
+the distribution of a pair $(u, v)$ of independent $\sigma$-distributed points
+conditioned on $\ip{u}{v} \le \rho$. A cut is a measurable set
+$A \subseteq \mathbb{S}^{d-1}$, or equivalently its $\pm 1$ indicator
+$f \colon \mathbb{S}^{d-1} \to \{\pm 1\}$, and its value is the fraction of
+edges crossing it,
+\[
+  \mu_\rho(A) \coloneqq \Pr_{(u, v) \sim \mathcal{E}^{\mathrm{sph}}_{d, \rho}}
+  \bigl[ \one_A(u) \ne \one_A(v) \bigr] .
+\]
+Let $\operatorname{maxcut}(G^{\mathrm{sph}}_{d, \rho}) \coloneqq \sup_A
+\mu_\rho(A)$ over measurable $A$, and $\operatorname{Obj}
+(G^{\mathrm{sph}}_{d, \rho}) \coloneqq \E[\frac12 - \frac12 \ip{u}{v}]$ for
+$(u, v) \sim \mathcal{E}^{\mathrm{sph}}_{d, \rho}$.
+\end{definition}
+
+The conditioning is well defined, since $\Pr[\ip{u}{v} \le \rho] > 0$ for
+$\rho > -1$, and the distribution is symmetric, since $(u, v)$ and $(v, u)$
+have the same law. The supremum defining the max-cut is attained, by
+\cref{L05:cor:sphere-maxcut} below. The edges of the sphere graph have
+inner product at most $\rho$, and in high dimension most of them have inner
+product close to~$\rho$. To prove this we use the following standard fact,
+which we state without proof.
+
+\begin{fact}\label{L05:fact:density}
+\added{Let $d \ge 2$, and let $u, v$ be independent and $\sigma$-distributed on
+$\mathbb{S}^{d-1}$. Then $\ip{u}{v}$ has the density $c_d (1 - t^2)^{(d-3)/2}$
+on $(-1, 1)$, where $c_d > 0$ is a normalizing constant.}
+\end{fact}
+
+\begin{lemma}\label{L05:lem:cond-mean}
+Let $d \ge 4$ and $\rho \in (-1, 0)$, and let $u, v$ be independent and
+$\sigma$-distributed on $\mathbb{S}^{d-1}$. Then
+\[
+  \rho \ge \E\bigl[ \ip{u}{v} \bigm| \ip{u}{v} \le \rho \bigr]
+  \ge \rho - O\Bigl( \frac{1}{\sqrt d} \Bigr) ;
+\]
+more precisely, the conditional mean is at least
+\added{$\rho - \frac{1}{(d-3)|\rho|}$}.
+\end{lemma}
+
+\begin{proof}
+The first inequality holds because the conditional distribution is supported
+on $[-1, \rho]$. \added{For the second, let $a = |\rho| \in (0, 1)$ and
+$\kappa = (d-3)/2 > 0$. By \cref{L05:fact:density}, conditioned on
+$\ip{u}{v} \le \rho$, the variable $s = \rho - \ip{u}{v}$ has on $[0, 1 - a]$
+a density proportional to $q(s) = (1 - (a + s)^2)^{\kappa}$. Let
+$0 \le \eta \le 1 - a$ and $0 \le s \le 1 - a - \eta$. Then
+\[
+  1 - (a + s + \eta)^2 = 1 - (a + s)^2 - 2(a + s)\eta - \eta^2
+  \le \bigl( 1 - (a + s)^2 \bigr) (1 - 2a\eta) ,
+\]
+because $2(a + s)\eta \ge 2a\eta \ge 2a\eta \bigl(1 - (a + s)^2\bigr)$. Since
+$0 \le 2a\eta \le 2a(1 - a) \le \frac12$, this gives $q(s + \eta) \le
+(1 - 2a\eta)^{\kappa} q(s) \le e^{-(d-3) a \eta} q(s)$. Integrating over $s$,
+\[
+  \int_{\eta}^{1-a} q(s) \, ds = \int_0^{1-a-\eta} q(s + \eta) \, ds
+  \le e^{-(d-3) a \eta} \int_0^{1-a} q(s) \, ds ,
+\]
+that is, $\Pr[s \ge \eta \mid \ip{u}{v} \le \rho] \le e^{-(d-3) a \eta}$ for
+every $\eta \ge 0$ (for $\eta > 1 - a$ the probability is $0$). Hence
+\[
+  \E[s \mid \ip{u}{v} \le \rho]
+  = \int_0^{\infty} \Pr[s \ge \eta \mid \ip{u}{v} \le \rho] \, d\eta
+  \le \int_0^{\infty} e^{-(d-3) a \eta} \, d\eta = \frac{1}{(d-3) a} .
+  \qedhere
+\]}
+\end{proof}
+
+The deviation is thus $O(1/d)$, and in particular $O(1/\sqrt d)$. This is a
+phenomenon of high-dimensional geometry: conditioned on being at most $\rho$,
+the inner product of two random unit vectors is very likely just below $\rho$.
+\added{For the objective value, the lemma is not needed: every edge of
+$G^{\mathrm{sph}}_{d, \rho}$ has $\ip{u}{v} \le \rho$, so
+$\operatorname{Obj}(G^{\mathrm{sph}}_{d, \rho}) \ge \frac12 - \frac12\rho$.
+The lemma gives the reverse bound $\operatorname{Obj}
+(G^{\mathrm{sph}}_{d, \rho}) \le \frac12 - \frac12 \rho + \frac{1}{2(d-3)|\rho|}$,
+and it is used below to bound the max-cut.} Thus the objective value is
+$\frac12 - \frac12\rho + O(1/d)$.
+
+\paragraph{The max-cut of the sphere graph.}
+Let $(A, \bar A)$ be a cut, with fractional surface area $a = \sigma(A)$. The
+hardest part of the proof is the following isoperimetric theorem. A
+\emph{cap} is a set $\{ u \in \mathbb{S}^{d-1} : \ip{u}{h} \ge \tau \}$ for a
+unit vector $h$ and $\tau \in [-1, 1]$; a cap with $\tau = 0$ is a
+\emph{hemisphere}, and $\sigma(\text{cap})$ decreases continuously from $1$ to
+$0$ as $\tau$ increases from $-1$ to $1$.
+
+\begin{theorem}[Feige--Schechtman~{\cite{feige2002optimality}}]\label{L05:thm:caps}
+Let $d \ge 2$, $-1 \mathrel{\added{<}} \rho \le 0$ and $a \in [0, 1]$. Among all measurable
+sets $A \subseteq \mathbb{S}^{d-1}$ with $\sigma(A) = a$, the value
+$\mu_\rho(A)$ is maximized by a cap of fractional surface area $a$.
+\end{theorem}
+
+We state this theorem without proof; see~\cite{feige2002optimality}. Feige and
+Schechtman argue further that $\mu_\rho$ is maximized at hemispheres. The idea
+is shown in \cref{L05:fig:hemisphere}: if $C$ is a cap inside a hemisphere
+$H$, then every point $p \in H \setminus C$ has at least as many edges going
+out of $H$ as going into $C$, so adding $p$ to $C$ does not decrease the cut.
+
+\begin{lemma}\label{L05:lem:hemisphere}
+Let $d \ge 2$ and $\rho \in (-1, 0]$, let $H = \{ u : \ip{u}{h} \ge 0 \}$ be a
+hemisphere, and let $C \subseteq H$ be measurable. Then
+$\mu_\rho(C) \le \mu_\rho(H)$.
+\end{lemma}
+
+\begin{proof}
+\added{For measurable $X, Y \subseteq \mathbb{S}^{d-1}$ let
+$e(X, Y) = \Pr[u \in X, v \in Y]$ for $(u, v) \sim
+\mathcal{E}^{\mathrm{sph}}_{d, \rho}$. By symmetry $e(X, Y) = e(Y, X)$, so
+$\mu_\rho(A) = 2 e(A, \bar A)$. For $p \in \mathbb{S}^{d-1}$, let
+$N(p) = \{ v : \ip{v}{p} \le \rho \}$ be its set of neighbors, and let
+$P = \Pr_{u, v \sim \sigma}[\ip{u}{v} \le \rho]$; then
+$e(X, Y) = \frac1P \int_X \sigma(N(u) \cap Y) \, d\sigma(u)$.
+
+First we show that every $p \in H$ satisfies
+$\sigma(N(p) \cap H) \le \sigma(N(p) \setminus H)$. Let
+$R(v) = v - 2\ip{v}{h} h$ be the reflection in the hyperplane bounding $H$; it
+is orthogonal, so it preserves $\sigma$. If $v \in N(p) \cap H$, then
+$\ip{Rv}{h} = -\ip{v}{h} \le 0$ and, since $\ip{v}{h} \ge 0$ and
+$\ip{h}{p} \ge 0$,
+\[
+  \ip{Rv}{p} = \ip{v}{p} - 2 \ip{v}{h} \ip{h}{p} \le \ip{v}{p} \le \rho .
+\]
+So $R$ maps $N(p) \cap H$ into $(N(p) \setminus H) \cup \{ v : \ip{v}{h} = 0 \}$,
+and the great sphere $\{ v : \ip{v}{h} = 0 \}$ has measure $0$. This proves the
+claim.
+
+Now let $D = H \setminus C$, so that $\bar C$ is the disjoint union of $D$ and
+$\bar H$. Then
+\begin{align*}
+  e(H, \bar H) - e(C, \bar C)
+  &= \bigl( e(C, \bar H) + e(D, \bar H) \bigr) - \bigl( e(C, D) + e(C, \bar H) \bigr)
+   = e(D, \bar H) - e(D, C) \\
+  &\ge e(D, \bar H) - e(D, H)
+   = \frac1P \int_D \bigl( \sigma(N(u) \setminus H) - \sigma(N(u) \cap H) \bigr)
+     \, d\sigma(u) \ge 0 ,
+\end{align*}
+using $e(C, D) = e(D, C)$, then $C \subseteq H$, then the claim for every
+$u \in D \subseteq H$.}
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=2, every node/.style={font=\small}]
+  \fill[gray!20] (120:1) arc[start angle=120, end angle=240, radius=1] -- cycle;
+  \draw (0,0) circle (1);
+  \draw (-0.5,-0.866) -- (-0.5,0.866);
+  \draw (0,-1.12) -- (0,1.12);
+  \draw[line width=2pt] (233.6:1) arc[start angle=233.6, end angle=326.4, radius=1];
+  \fill (100:1) circle (1pt);
+  \fill (280:1) circle (1pt);
+  \draw[dashed] (100:1) -- (305:1);
+  \draw[->, densely dotted] (-0.33,-0.62) -- (0.33,-0.62);
+  \node at (0.13,-0.5) {$R$};
+  \node at (100:1.14) {$p$};
+  \node at (280:1.15) {$-p$};
+  \node at (330:1.3) {$N(p)$};
+  \node at (-0.78,0.1) {$C$};
+  \node at (-0.25,0.45) {$H$};
+\end{tikzpicture}
+\caption{The proof of \cref{L05:lem:hemisphere}, in a plane through $h$. The
+hemisphere $H$ is the left half, bounded by the vertical diameter, and the cap
+$C \subseteq H$ is shaded. The neighbors of a point $p \in H \setminus C$ form
+the thick arc $N(p)$ around $-p$; one edge from $p$ is dashed. The
+reflection $R$ in the boundary of $H$ maps the part of $N(p)$ inside $H$ into
+the part outside $H$.}
+\label{L05:fig:hemisphere}
+\end{figure}
+
+\begin{corollary}\label{L05:cor:sphere-maxcut}
+Let $d \ge 2$ and $\rho \in (-1, 0]$. Every hemisphere $H$ is a maximum cut of
+$G^{\mathrm{sph}}_{d, \rho}$, all hemispheres have the same value, and
+\[
+  \operatorname{maxcut}(G^{\mathrm{sph}}_{d, \rho}) = \mu_\rho(H)
+  = \E_{(u, v) \sim \mathcal{E}^{\mathrm{sph}}_{d, \rho}}
+    \Bigl[ \frac{\arccos \ip{u}{v}}{\pi} \Bigr] .
+\]
+\added{If moreover $d \ge 4$ and $\rho < 0$, then
+\[
+  \operatorname{maxcut}(G^{\mathrm{sph}}_{d, \rho}) \le \frac{\arccos \rho}{\pi}
+  + \frac{1 - \arccos(\rho)/\pi}{(1 + \rho)(d - 3)|\rho|} .
+\]}
+\end{corollary}
+
+\begin{proof}
+Every orthogonal map $Q$ preserves $\sigma$ and inner products, so
+$(Qu, Qv)$ has the same distribution as $(u, v)$, and $\mu_\rho(QA) =
+\mu_\rho(A)$. Since any two hemispheres are related by an orthogonal map, all
+hemispheres have the same value. \added{Let $A$ be measurable with
+$\sigma(A) = a$. Since $\mu_\rho(A) = \mu_\rho(\bar A)$, we may assume
+$a \le \frac12$. By \cref{L05:thm:caps}, $\mu_\rho(A) \le \mu_\rho(C)$ for a
+cap $C = \{ u : \ip{u}{h} \ge \tau \}$ with $\sigma(C) = a$. A cap with
+$\tau < 0$ contains the hemisphere $\{ u : \ip{u}{h} \ge 0 \}$ together with a
+set of positive measure, so it has measure larger than $\frac12$; hence
+$\tau \ge 0$, and $C$ lies in the hemisphere $H = \{ u : \ip{u}{h} \ge 0 \}$.
+By \cref{L05:lem:hemisphere}, $\mu_\rho(A) \le \mu_\rho(C) \le \mu_\rho(H)$.
+
+To compute $\mu_\rho(H)$, let $g$ be a standard Gaussian vector in $\R^d$ and
+$H_g = \{ u : \ip{u}{g} \ge 0 \}$; almost surely $g \ne 0$ and $H_g$ is a
+hemisphere, so $\mu_\rho(H) = \E_g[\mu_\rho(H_g)]$. Exchanging the order of
+expectation and using Sheppard's formula~\eqref{L05:eq:sheppard} for the unit
+vectors $u, v$,
+\[
+  \mu_\rho(H) = \E_{(u, v)} \Pr_g\bigl[ \one_{H_g}(u) \ne \one_{H_g}(v) \bigr]
+  = \E_{(u, v)} \Bigl[ \frac{\arccos \ip{u}{v}}{\pi} \Bigr] .
+\]
+
+For the last bound, note that $\arccos$ is convex on $[-1, 0]$, since its
+second derivative $-t(1 - t^2)^{-3/2}$ is nonnegative there. So on
+$[-1, \rho]$ it lies below its chord: $\arccos t \le \arccos\rho +
+(\pi - \arccos\rho)(\rho - t)/(1 + \rho)$. Taking the expectation over the
+edges and applying \cref{L05:lem:cond-mean} proves the bound.}
+\end{proof}
+
+The cut output by the Goemans--Williamson rounding of the sphere graph is a
+hemisphere: with the identity embedding, it is $\{ u : \ip{g}{u} \ge 0 \}$ for
+a standard Gaussian vector $g$. So the rounding outputs optimal cuts of the
+sphere graph, and by \cref{L05:cor:sphere-maxcut} their value is close to
+$\arccos(\rho)/\pi$. To obtain a finite graph, the final construction takes as
+vertices small regions of the sphere.
+
+\begin{proof}[Proof of \cref{L05:thm:fs}]
+\added{Let $\varepsilon > 0$ and $\rho = \rho_*$, and write $c = \frac12 -
+\frac12 \rho_*$, so that $\arccos(\rho_*)/\pi = \gamma(\rho_*)\, c =
+\alpha_{\mathrm{GW}} c$. Let $K = (1 - \arccos(\rho_*)/\pi)/((1 + \rho_*)
+|\rho_*|)$. Choose $d \ge 4$ and $\delta \in (0, c)$ such that
+\[
+  \frac{\alpha_{\mathrm{GW}} c + K/(d - 3)}{c - \delta}
+  \le \alpha_{\mathrm{GW}} + \varepsilon ,
+\]
+which is possible because the left side tends to $\alpha_{\mathrm{GW}}$ as
+$d \to \infty$ and $\delta \to 0$.
+
+Partition $\mathbb{S}^{d-1}$ into finitely many nonempty measurable pieces
+$P_1, \dots, P_N$ of diameter at most $\delta$, for instance the nonempty
+intersections of the sphere with the cubes $\prod_{i=1}^d [k_i \delta/\sqrt d,
+(k_i + 1)\delta/\sqrt d)$, $k \in \mathbb{Z}^d$. Let $G$ be the weighted graph
+on $[N]$ with $\mathcal{E}(i, j) = \Pr[u \in P_i, v \in P_j]$ for
+$(u, v) \sim \mathcal{E}^{\mathrm{sph}}_{d, \rho}$. This distribution is
+symmetric, and it has no loops, because the endpoints of an edge are at
+distance $\norm{u - v}_2 \ge \sqrt 2 > \delta$.
+
+Every cut of $G$ is a cut of the sphere graph with the same value: for
+$f \colon [N] \to \{\pm 1\}$, the set $A = \bigcup_{f(i) = 1} P_i$ satisfies
+$\Pr_{(i, j) \sim \mathcal{E}}[f(i) \ne f(j)] = \mu_\rho(A)$. By
+\cref{L05:cor:sphere-maxcut},
+$\operatorname{maxcut}(G) \le \alpha_{\mathrm{GW}} c + K/(d-3)$.
+
+For the semidefinite program, pick $z_i \in P_i$ for each $i$. If $u \in P_i$
+and $v \in P_j$, then by the Cauchy--Schwarz inequality
+\[
+  \bigl| \ip{z_i}{z_j} - \ip{u}{v} \bigr|
+  \le \bigl| \ip{z_i - u}{z_j} \bigr| + \bigl| \ip{u}{z_j - v} \bigr|
+  \le 2\delta .
+\]
+By \cref{L05:prop:obj} and the bound $\operatorname{Obj}
+(G^{\mathrm{sph}}_{d, \rho}) \ge \frac12 - \frac12\rho$,
+\[
+  \mathrm{SDP}(G) \ge \E_{(i, j) \sim \mathcal{E}} \Bigl[ \frac12 - \frac12
+  \ip{z_i}{z_j} \Bigr] \ge \operatorname{Obj}(G^{\mathrm{sph}}_{d, \rho})
+  - \delta \ge c - \delta .
+\]
+Hence $\operatorname{maxcut}(G) / \mathrm{SDP}(G) \le \alpha_{\mathrm{GW}} +
+\varepsilon$. Together with the bound $\operatorname{maxcut}(G) \ge
+\alpha_{\mathrm{GW}} \, \mathrm{SDP}(G)$ for every weighted graph, this shows
+that the integrality gap over weighted graphs is $\alpha_{\mathrm{GW}}$.}
+\end{proof}
+
+This yields an integrality gap of $\alpha_{\mathrm{GW}} + \varepsilon \approx
+0.878 + \varepsilon$. On the sphere graph, which achieves the integrality gap,
+the Goemans--Williamson rounding outputs optimal cuts. So the algorithm does as
+well as it possibly could there, and all of the loss is in the relaxation.
+
+\subsection{Rounding gaps and Karloff's theorem}
+
+A different question concerns the rounding rather than the relaxation: we
+look for weighted graphs $G$ on which \cref{L05:alg:gw}, applied to an optimal
+solution $X$, gives $\operatorname{alg}_{\mathrm{GW}}(G; X) \le
+(\alpha_{\mathrm{GW}} + \varepsilon) \operatorname{maxcut}(G)$, for
+arbitrarily small $\varepsilon > 0$. On such a graph the relaxation is nearly
+exact: since $\alpha_{\mathrm{GW}} \, \mathrm{SDP}(G) \le
+\operatorname{alg}_{\mathrm{GW}}(G; X)$, we get $\mathrm{SDP}(G) \le (1 +
+\varepsilon/\alpha_{\mathrm{GW}}) \operatorname{maxcut}(G)$, as in
+\cref{L05:fig:gaps}(b).
+
+The value $\operatorname{alg}_{\mathrm{GW}}(G; X)$ is a function of the
+solution $X$, and the semidefinite program may have several optimal solutions.
+In particular, if $\mathrm{SDP}(G) = \operatorname{maxcut}(G)$, then the
+integral solution $X = x x^{\top}$ of a maximum cut $x$ is optimal, and the
+rounding of $X$ outputs $x$ or $-x$, both maximum cuts. So the rounding cannot
+lose the factor $\alpha_{\mathrm{GW}}$ when the solution is an integral
+optimum, and the question is whether it loses it on some optimal solution. We
+call such a graph, together with such an optimal solution, a \emph{rounding
+gap} instance.
+
+\begin{theorem}[Karloff~{\cite{karloff1999how}}]\label{L05:thm:karloff}
+For every $\varepsilon > 0$ there are a weighted graph $G$ and an optimal
+solution $u \mapsto z_u$ of its semidefinite program such that
+\[
+  \mathrm{SDP}(G) \le \operatorname{maxcut}(G) + \varepsilon
+  \qquad\text{and}\qquad
+  \operatorname{alg}_{\mathrm{GW}}(G; z)
+  \le (\alpha_{\mathrm{GW}} + \varepsilon) \operatorname{maxcut}(G) ,
+\]
+with $\operatorname{alg}_{\mathrm{GW}}$ as in \cref{L05:def:weighted}.
+\end{theorem}
+
+We again define the graph together with an embedding, which we then show to
+be optimal. The embedding is the hypercube $\{\pm 1/\sqrt d\}^d$, whose points
+are the vectors of $\{\pm 1\}^d$ normalized to length $1$. As before, we put
+edges between pairs whose inner product is close to $\rho_*$.
+
+\begin{definition}\label{L05:def:cube}
+Let $d \ge 1$ and $\rho \in [-1, 1)$. A \emph{$\rho$-correlated pair}
+$(x, y)$ is obtained by choosing $x \in \{\pm 1\}^d$ uniformly at random and
+then negating each coordinate of $x$ independently with probability
+$\frac12 - \frac12 \rho$ to get $y$. The weighted graph
+$G^{\mathrm{cube}}_{d, \rho}$ has vertex set $\{\pm 1\}^d$, edge distribution
+the law of a $\rho$-correlated pair, and the embedding $z_x = x/\sqrt d \in
+\mathbb{S}^{d-1}$.
+\end{definition}
+
+The edge distribution is symmetric: a pair $(x, y)$ at Hamming distance $k$
+has probability $2^{-d} p^k (1 - p)^{d-k}$ with $p = \frac12 - \frac12\rho$,
+which is symmetric in $x$ and $y$. Since $p > 0$, it puts positive mass on
+pairs with $x \ne y$.
+
+\begin{lemma}\label{L05:lem:cube-edges}
+Let $(x, y)$ be a $\rho$-correlated pair and $T = \ip{z_x}{z_y} =
+\frac1d \sum_{i=1}^d x_i y_i$. Then $\E[T] = \rho$, so
+$\operatorname{Obj}(G^{\mathrm{cube}}_{d, \rho}) = \frac12 - \frac12 \rho$.
+Moreover, for every $t \ge 0$,
+\[
+  \Pr\Bigl[ |T - \rho| \ge \frac{t}{\sqrt d} \Bigr] \le 2 e^{-t^2/2} .
+\]
+\end{lemma}
+
+\begin{proof}
+The product $x_i y_i$ equals $-1$ if the $i$-th coordinate was negated and
+$+1$ otherwise. These events are independent over $i$, and
+$\E[x_i y_i] = (\frac12 + \frac12\rho) - (\frac12 - \frac12\rho) = \rho$. By
+linearity of expectation, $\E[T] = \rho$. The tail bound is the Chernoff
+bound, in the form of Hoeffding's inequality~\cite{hoeffding1963probability}:
+for the average $T$ of $d$ independent random variables with values in
+$[-1, 1]$ and mean $\rho$, $\Pr[|T - \rho| \ge s] \le 2 e^{-d s^2/2}$; take
+$s = t/\sqrt d$.
+\end{proof}
+
+So most edges have inner product close to $\rho$, and the rounding behaves as
+if every edge had inner product exactly $\rho$.
+
+\begin{lemma}\label{L05:lem:cube-gw}
+Let $\rho \in [-1, 1)$ and $\eta > 0$. For all sufficiently large $d$,
+\[
+  \operatorname{alg}_{\mathrm{GW}}(G^{\mathrm{cube}}_{d, \rho}; z)
+  \le \frac{\arccos \rho}{\pi} + \eta .
+\]
+\end{lemma}
+
+\begin{proof}
+By~\eqref{L05:eq:sheppard}, $\operatorname{alg}_{\mathrm{GW}}
+(G^{\mathrm{cube}}_{d, \rho}; z) = \E[\arccos(T)]/\pi$ with $T$ as in
+\cref{L05:lem:cube-edges}. \added{The function $\arccos$ is continuous on the
+compact interval $[-1, 1]$, hence uniformly continuous, so there is $s > 0$
+with $|\arccos t - \arccos \rho| \le \pi\eta/2$ whenever $t \in [-1, 1]$ and
+$|t - \rho| \le s$. Since $0 \le \arccos \le \pi$, splitting the expectation
+according to whether $|T - \rho| \le s$ and applying
+\cref{L05:lem:cube-edges} with $t = s\sqrt d$ gives
+\[
+  \frac{\E[\arccos T]}{\pi} \le \frac{\arccos \rho}{\pi} + \frac{\eta}{2}
+  + \Pr\bigl[ |T - \rho| > s \bigr]
+  \le \frac{\arccos \rho}{\pi} + \frac{\eta}{2} + 2 e^{-d s^2/2} ,
+\]
+and the last term is at most $\eta/2$ once $d \ge 2 \ln(4/\eta)/s^2$.}
+\end{proof}
+
+So the rounding outputs a cut of value $\arccos(\rho)/\pi + o(1)$ as
+$d \to \infty$. There are, however, cuts of value $\frac12 - \frac12\rho$: the
+\emph{dictator cuts} $D_i = \{ x \in \{\pm 1\}^d : x_i = 1 \}$, for
+$i \in [d]$, which in the embedding consist of the points whose $i$-th
+coordinate is $+1/\sqrt d$. Indeed,
+\[
+  \Pr_{(x, y)}\bigl[ \one_{D_i}(x) \ne \one_{D_i}(y) \bigr]
+  = \Pr[\text{the } i\text{-th coordinate of } x \text{ is negated}]
+  = \frac12 - \frac12 \rho .
+\]
+
+So far we have shown that $\operatorname{Obj}(G^{\mathrm{cube}}_{d, \rho}) =
+\frac12 - \frac12\rho$, that $\operatorname{alg}_{\mathrm{GW}} \le
+\arccos(\rho)/\pi + o(1)$, and that $\operatorname{maxcut}
+(G^{\mathrm{cube}}_{d, \rho}) \ge \frac12 - \frac12\rho$. It remains to show
+that the embedding is optimal, that is, that no other solution of the
+semidefinite program has a larger objective value. This needs a basic fact
+from Fourier analysis on the hypercube, the subject of \cref{ch:L16}. For
+$f \colon \{\pm 1\}^d \to \R$ and $\rho \in [-1, 1)$, the \emph{noise
+stability} of $f$ is
+\[
+  S_\rho(f) \coloneqq \E_{(x, y)} \bigl[ f(x) f(y) \bigr] ,
+\]
+where $(x, y)$ is a $\rho$-correlated pair.
+
+\begin{lemma}[Dictator is stablest]\label{L05:lem:stablest}
+Let $d \ge 1$, \added{$-1 \le \rho \le 0$}, and $f \colon \{\pm 1\}^d \to \R$.
+Then
+\[
+  S_\rho(f) \ge \rho \E_x\bigl[ f(x)^2 \bigr] .
+\]
+\end{lemma}
+
+\begin{proof}
+\added{For $S \subseteq [d]$ let $\chi_S(x) = \prod_{i \in S} x_i$, with
+$\chi_\emptyset = 1$. Let $(x, y)$ be a $\rho'$-correlated pair, for any
+$\rho' \in [-1, 1]$ (for $\rho' = 1$ this means $y = x$). For
+$S, S' \subseteq [d]$,
+\[
+  \chi_S(x) \chi_{S'}(y) = \prod_{i \in S \cap S'} x_i y_i
+  \prod_{i \in S \setminus S'} x_i \prod_{i \in S' \setminus S} y_i .
+\]
+The pairs $(x_i, y_i)$ are independent over $i$, and $\E[x_i] = \E[y_i] = 0$
+(both $x$ and $y$ are uniform) while $\E[x_i y_i] = \rho'$. Hence
+$\E[\chi_S(x) \chi_{S'}(y)] = \rho'^{|S|}$ if $S = S'$, and $0$ otherwise. For
+$\rho' = 1$ this says that the $2^d$ functions $\chi_S$ are orthonormal for the
+inner product $\E_x[f(x) g(x)]$; so they form a basis of the
+$2^d$-dimensional space of functions on $\{\pm 1\}^d$, and $f = \sum_S
+\hat f(S) \chi_S$ for some coefficients $\hat f(S)$. With $\rho' = \rho$ we
+get
+\[
+  S_\rho(f) = \sum_{S, S'} \hat f(S) \hat f(S') \E[\chi_S(x) \chi_{S'}(y)]
+  = \sum_S \rho^{|S|} \hat f(S)^2 ,
+  \qquad
+  \E_x[f(x)^2] = \sum_S \hat f(S)^2 .
+\]
+For every $S$ we have $\rho^{|S|} \ge \rho$: for $S = \emptyset$ because
+$1 \ge \rho$, and for $|S| \ge 1$ because $\rho^{|S|} - \rho =
+\rho(\rho^{|S|-1} - 1) \ge 0$, as $\rho \le 0$ and $\rho^{|S|-1} \le 1$.
+Hence $S_\rho(f) \ge \rho \sum_S \hat f(S)^2 = \rho \E_x[f(x)^2]$.}
+\end{proof}
+
+Equality holds for the dictator functions $f(x) = x_i$, whose noise stability
+is $\E[x_i y_i] = \rho$.
+
+\begin{lemma}\label{L05:lem:cube-sdp}
+Let $d \ge 1$ and $-1 \le \rho \le 0$. Then
+\[
+  \mathrm{SDP}(G^{\mathrm{cube}}_{d, \rho})
+  = \operatorname{maxcut}(G^{\mathrm{cube}}_{d, \rho})
+  = \frac12 - \frac12 \rho ,
+\]
+and the embedding $z_x = x/\sqrt d$ is an optimal solution.
+\end{lemma}
+
+\begin{proof}
+Let $Z \colon \{\pm 1\}^d \to \mathbb{S}^{N-1}$ be any solution of the
+semidefinite program; every feasible $X$ is the Gram matrix of such vectors,
+with $N = 2^d$. For $j \in [N]$ let $F_j(x)$ be the $j$-th coordinate of
+$Z(x)$, so that $\sum_{j=1}^N F_j(x)^2 = 1$ for every $x$. By
+\cref{L05:lem:stablest} applied to each $F_j$,
+\[
+  \E_{(x, y)} \ip{Z(x)}{Z(y)} = \sum_{j=1}^N \E_{(x, y)} \bigl[ F_j(x) F_j(y) \bigr]
+  \ge \rho \sum_{j=1}^N \E_x\bigl[ F_j(x)^2 \bigr]
+  = \rho \E_x \Bigl[ \sum_{j=1}^N F_j(x)^2 \Bigr] = \rho .
+\]
+So every solution has objective value at most $\frac12 - \frac12\rho$, that
+is, $\mathrm{SDP}(G^{\mathrm{cube}}_{d, \rho}) \le \frac12 - \frac12\rho$. The
+embedding $z$ attains this value (\cref{L05:lem:cube-edges}), and so does the
+dictator cut $D_1$, so $\frac12 - \frac12\rho \le \operatorname{maxcut}
+(G^{\mathrm{cube}}_{d, \rho}) \le \mathrm{SDP}(G^{\mathrm{cube}}_{d, \rho})
+\le \frac12 - \frac12 \rho$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L05:thm:karloff}]
+Let $\varepsilon > 0$, and let $G = G^{\mathrm{cube}}_{d, \rho_*}$ with the
+embedding $z$. Since $\rho_* < 0$, \cref{L05:lem:cube-sdp} shows that $z$ is
+an optimal solution and $\mathrm{SDP}(G) = \operatorname{maxcut}(G) =
+\frac12 - \frac12\rho_*$. By \cref{L05:lem:cube-gw} with $\eta = \varepsilon
+(\frac12 - \frac12\rho_*)$, for all sufficiently large $d$,
+\[
+  \operatorname{alg}_{\mathrm{GW}}(G; z) \le \frac{\arccos \rho_*}{\pi} + \eta
+  = (\alpha_{\mathrm{GW}} + \varepsilon) \Bigl( \frac12 - \frac12 \rho_* \Bigr)
+  = (\alpha_{\mathrm{GW}} + \varepsilon) \operatorname{maxcut}(G) ,
+\]
+because $\arccos(\rho_*)/\pi = \gamma(\rho_*)(\frac12 - \frac12\rho_*) =
+\alpha_{\mathrm{GW}} (\frac12 - \frac12\rho_*)$.
+\end{proof}
+
+\subsection{Hypercube versus sphere}
+
+\begin{remark}\label{L05:rem:cube-sphere}
+Seen from the rounding, the two constructions behave the same: in both, almost
+every edge has inner product close to $\rho_*$, and the random hyperplane cuts
+about $\arccos(\rho_*)/\pi$ of the edges. They differ in their integral cuts.
+The hypercube has the special large dictator cuts, of value
+$\frac12 - \frac12\rho_*$, which make the relaxation exact. The sphere has
+none: no cut of the sphere graph beats a hemisphere
+(\cref{L05:cor:sphere-maxcut}).
+\end{remark}
+
+\begin{remark}\label{L05:rem:sos}
+Stronger relaxations rule out the particular vector solution used above.
+\added{For $\pm 1$ variables, the degree-$4$ sum-of-squares relaxation
+(\cref{ch:L21}) implies the $\ell_2^2$ triangle inequalities
+$\norm{v_i - v_j}^2 \le \norm{v_i - v_k}^2 + \norm{v_k - v_j}^2$, and the
+vectors of the sphere graph violate them: for unit vectors $v_i \perp v_j$ and
+$v_k = (v_i + v_j)/\sqrt{2}$, the left side is $2$ and the right side is
+$2(2 - \sqrt{2}) < 2$.} Whether such stronger relaxations improve on the
+Goemans--Williamson ratio $\alpha_{\mathrm{GW}}$ for Max-Cut is not known.
+\end{remark}

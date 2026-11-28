@@ -1,0 +1,408 @@
+\section{Hardness of Approximating Max-Coverage}\label{ch:L03}
+\chaptersource{Lecture of September 3, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+Greedy solves the $1$-vs-$(1 - 1/e)$ search problem for max-coverage
+(\cref{ch:L01}). This lecture proves a hardness result in the other
+direction: for every $\varepsilon \in (0, 1/4]$, the $1$-vs-$(3/4 + \varepsilon)$
+decision problem for max-coverage is NP-hard, that is, a polynomial-time
+algorithm for it would imply $\mathrm{P} = \mathrm{NP}$. The proof is a
+reduction from the label cover problem, whose hardness rests on the PCP
+theorem and Raz's parallel repetition theorem and is used here as a black
+box. Completeness of the reduction is direct. For soundness, we decode a
+good coverage into a labeling by random choices among the labels that the
+coverage suggests, and we show that the labeling satisfies many edges.
+
+\subsection{Hardness of approximation and label cover}
+
+Hardness of approximation builds on a chain of results, each of which says
+that a $c$-vs-$s$ decision problem (\cref{ch:L01}) is NP-hard.
+
+\begin{fact}[Cook--Levin~{\cite{cook1971complexity}}]\label{L03:fact:cook}
+The $1$-vs-$(1 - 1/m)$ decision problem for Max 3SAT on formulas with $m$
+clauses is NP-hard.
+\end{fact}
+
+This follows from the NP-hardness of 3SAT: a satisfiable formula has
+value $1$, and an unsatisfiable one has value at most $1 - 1/m$.
+\added{Since an algorithm for the decision problem must answer NO only on
+values strictly below $1 - 1/m$, we first repeat every clause twice. The
+new formula has $2m$ clauses and the same satisfying assignments, and if it
+is unsatisfiable, its value is at most $1 - 2/(2m) < 1 - 1/(2m)$. So such
+an algorithm, run on the new formula, decides whether the original one is
+satisfiable.}
+
+\begin{fact}[PCP theorem~{\cite{arora1998probabilistic,arora1998proof,dinur2007pcp}}]\label{L03:fact:pcp}
+There is a constant $\varepsilon > 0$ such that the
+$1$-vs-$(1 - \varepsilon)$ decision problem for Max 3SAT is NP-hard.
+\end{fact}
+
+The third link concerns label cover.
+
+\begin{definition}\label{L03:def:labelcover}
+An instance $\mathcal{G}$ of \emph{max label cover} consists of a bipartite
+graph $G = (U, V, E)$, a finite set $K$ of \emph{keys} for the vertices in
+$U$, a finite set $L$ of \emph{labels} for the vertices in $V$, and for each
+edge $(u, v) \in E$ a \emph{projection} $\pi_{uv} \colon L \to K$. A
+\emph{labeling} $f$ assigns a key $f(u) \in K$ to each $u \in U$ and a label
+$f(v) \in L$ to each $v \in V$. It \emph{satisfies} the edge $(u, v)$ if
+$f(u) = \pi_{uv}(f(v))$. The value $\mathrm{val}(f)$ is the fraction of edges
+that $f$ satisfies, and $\mathrm{val}(\mathcal{G}) = \max_f \mathrm{val}(f)$.
+\end{definition}
+
+\begin{theorem}[Raz~{\cite{raz1998parallel}}]\label{L03:thm:labelcover}
+For every $\eta > 0$ there is $q = \mathrm{poly}(1/\eta)$ such that the
+$1$-vs-$\eta$ decision problem for max label cover is NP-hard on instances
+with $\abs{K}, \abs{L} \le q$. Moreover, these instances satisfy
+$\abs{U} = \abs{V}$, and their bipartite graph is regular.
+\end{theorem}
+
+The theorem follows from the PCP theorem and Raz's parallel repetition
+theorem; we state it without proof and start from it.
+
+\subsection{The reduction}
+
+Fix an instance $\mathcal{G}$ of max label cover as in
+\cref{L03:thm:labelcover}: the graph $G = (U, V, E)$ is $d$-regular with
+$d \ge 1$ and $\abs{U} = \abs{V}$. Let $k = \abs{K}$ and $\ell = \abs{L}$. We
+build an instance $\mathcal{H}$ of max-coverage, in which at most $T$ sets
+may be chosen and the value is the largest fraction of elements covered.
+\begin{enumerate}
+  \item \emph{Elements.} For each edge $(u, v) \in E$, take a cube
+    $Q_{uv} = \{0, 1\}^K$, a separate copy for each edge, whose coordinates
+    $x_a$ are indexed by the keys $a \in K$. There are
+    $\abs{E} \cdot 2^k = d \abs{U} \cdot 2^k$ elements.
+  \item \emph{Sets.} For each $u \in U$ and each key $a \in K$, let
+    \[
+      S_{u,a} = \bigcup_{v \colon (u,v) \in E} \{x \in Q_{uv} : x_a = 0\} ,
+    \]
+    the half of each cube at $u$ on one side of the $a$-th dimension; it
+    has $d \cdot 2^{k-1}$ elements. For each $v \in V$ and each label
+    $\alpha \in L$, let
+    \[
+      S_{v,\alpha} = \bigcup_{u \colon (u,v) \in E}
+      \{x \in Q_{uv} : x_{\pi_{uv}(\alpha)} = 1\} .
+    \]
+    There are $k \abs{U} + \ell \abs{V} \le q(\abs{U} + \abs{V})$ sets.
+  \item \emph{Budget.} $T = \abs{U} + \abs{V} = 2\abs{U}$.
+\end{enumerate}
+For a fixed bound $q$ on $k$ and $\ell$, the instance $\mathcal{H}$ has
+polynomial size and is computed in polynomial time.
+
+Two features of the construction are used throughout. First, the cube
+$Q_{uv}$ meets only the sets of its endpoints:
+$S_{u,a} \cap Q_{uv} = \{x : x_a = 0\}$,
+$S_{v,\alpha} \cap Q_{uv} = \{x : x_{\pi_{uv}(\alpha)} = 1\}$, and all other
+sets miss $Q_{uv}$. Second, all cubes have the same size, so the fraction of
+elements covered by a collection of sets is the average, over the edges, of
+the fraction of $Q_{uv}$ that it covers.
+
+The reduction is to have two properties, for a suitable
+$\varepsilon = \varepsilon(\eta)$:
+\begin{itemize}
+  \item \emph{completeness}: if $\mathrm{val}(\mathcal{G}) = 1$, then
+    $\mathrm{val}(\mathcal{H}) = 1$;
+  \item \emph{soundness}: if $\mathrm{val}(\mathcal{G}) < \eta$, then
+    $\mathrm{val}(\mathcal{H}) < 3/4 + \varepsilon$.
+\end{itemize}
+
+\begin{lemma}[Completeness]\label{L03:lem:completeness}
+If $\mathrm{val}(\mathcal{G}) = 1$, then $\mathcal{H}$ has $T$ sets that
+cover every element exactly once; in particular,
+$\mathrm{val}(\mathcal{H}) = 1$.
+\end{lemma}
+
+\begin{proof}
+Let $f$ be a labeling that satisfies all edges, and choose the sets
+$S_{u, f(u)}$ for $u \in U$ and $S_{v, f(v)}$ for $v \in V$, one per vertex,
+$T$ in all. For each edge $(u, v)$ we have $f(u) = \pi_{uv}(f(v)) \eqqcolon a$.
+So $S_{u, f(u)}$ covers the points $x \in Q_{uv}$ with $x_a = 0$, and
+$S_{v, f(v)}$ covers the other points of $Q_{uv}$, those with $x_a = 1$. No
+other chosen set meets $Q_{uv}$, so every element is covered exactly once.
+\end{proof}
+
+\subsection{Soundness}
+
+\begin{theorem}[Soundness]\label{L03:thm:soundness}
+Let \added{$\varepsilon \in (0, 1/4]$}, and let $\mathcal{G}$ and
+$\mathcal{H}$ be as above. If $\mathrm{val}(\mathcal{H}) \ge 3/4 + \varepsilon$,
+then
+\[
+  \mathrm{val}(\mathcal{G}) \mathrel{\added{\ge}} \frac{\varepsilon^3}{2000}
+  \eqqcolon \eta(\varepsilon) .
+\]
+\end{theorem}
+
+This is the contrapositive of the soundness property with
+$\eta = \varepsilon^3/2000$. Throughout its proof, $\mathcal{S}^*$ is a
+collection of at most $T$ sets that covers at least a $3/4 + \varepsilon$
+fraction of the elements.
+
+As a warm-up, suppose that $\mathcal{S}^*$ contains exactly one set per
+vertex. This is a big assumption, which the rest of the proof removes.
+
+\begin{proposition}\label{L03:prop:warmup}
+Suppose that for every vertex $w \in U \cup V$, $\mathcal{S}^*$ contains
+exactly one of the sets $S_{w, \cdot}$, namely $S_{u, f(u)}$ for $u \in U$
+and $S_{v, f(v)}$ for $v \in V$. Then the labeling $f$ satisfies at least a
+$4\varepsilon$ fraction of the edges.
+\end{proposition}
+
+\begin{proof}
+Let $(u, v)$ be an edge that $f$ does not satisfy, and let $a = f(u)$ and
+$b = \pi_{uv}(f(v))$, so $a \ne b$. In $Q_{uv}$, the set $S_{u, f(u)}$
+covers the points with $x_a = 0$ and $S_{v, f(v)}$ those with $x_b = 1$;
+together they cover all points except those with $x_a = 1$ and $x_b = 0$,
+which is $3/4$ of the cube. A satisfied edge has its whole cube covered, by
+the proof of \cref{L03:lem:completeness}. If $p$ is the fraction of
+satisfied edges, the covered fraction is therefore
+\[
+  p \cdot 1 + (1 - p) \cdot \frac34 = \frac34 + \frac{p}{4}
+  \ge \frac34 + \varepsilon ,
+\]
+so $p \ge 4\varepsilon$.
+\end{proof}
+
+In general, $\mathcal{S}^*$ may choose several sets for a vertex, or none
+at all, and it is not clear which labeling to extract. Two observations give
+hope. First, $\mathcal{S}^*$ chooses at most one set per vertex on average, so the
+situation may not be much worse than in the warm-up. Second, choosing many
+sets that meet the same cube, but that are not complementary halves, gives
+diminishing returns. We now make these ideas precise.
+
+\begin{definition}\label{L03:def:suggest}
+For $u \in U$ and $v \in V$, let
+\[
+  \operatorname{Suggest}(u) = \{a \in K : S_{u,a} \in \mathcal{S}^*\} ,
+  \qquad
+  \operatorname{Suggest}(v) = \{\alpha \in L : S_{v,\alpha} \in \mathcal{S}^*\} ,
+\]
+and for an edge $(u, v)$ let $\operatorname{Suggest}(u, v)$ be the disjoint
+union of $\operatorname{Suggest}(u)$ and $\operatorname{Suggest}(v)$, so that
+$\abs{\operatorname{Suggest}(u, v)} = \abs{\operatorname{Suggest}(u)} +
+\abs{\operatorname{Suggest}(v)}$.
+\end{definition}
+
+Below, $(u, v)$ denotes a uniformly random edge of $E$.
+
+\begin{lemma}\label{L03:lem:avg-suggest}
+$\E_{(u,v)} \bigl[\abs{\operatorname{Suggest}(u, v)}\bigr] \mathrel{\added{\le}} 2$.
+\end{lemma}
+
+\begin{proof}
+Since $G$ is regular and $\abs{U} = \abs{V}$, the endpoint $u$ of a uniformly
+random edge is uniform on $U$, and $v$ is uniform on $V$. Hence
+\begin{align*}
+  \E_{(u,v)} \bigl[\abs{\operatorname{Suggest}(u, v)}\bigr]
+  &= \E_u \bigl[\abs{\operatorname{Suggest}(u)}\bigr]
+    + \E_v \bigl[\abs{\operatorname{Suggest}(v)}\bigr] \\
+  &= \frac{1}{\abs{U}} \Bigl[\sum_{u \in U} \abs{\operatorname{Suggest}(u)}
+    + \sum_{v \in V} \abs{\operatorname{Suggest}(v)}\Bigr] ,
+\end{align*}
+using $\abs{U} = \abs{V}$ in the second step. The bracket counts the sets in $\mathcal{S}^*$,
+which number at most $T = \abs{U} + \abs{V}$, so the expectation is at most
+$(\abs{U} + \abs{V})/\abs{U} = 2$.
+\end{proof}
+
+\begin{definition}\label{L03:def:decoding}
+The \emph{random decoding} of $\mathcal{S}^*$ is the random labeling $f$ that
+picks $f(w)$ uniformly at random from $\operatorname{Suggest}(w)$, for each
+vertex $w$ independently, and arbitrarily if $\operatorname{Suggest}(w) =
+\emptyset$. An edge $(u, v)$ is
+\begin{itemize}
+  \item \emph{consistent} if there are $a \in \operatorname{Suggest}(u)$ and
+    $\alpha \in \operatorname{Suggest}(v)$ with $\pi_{uv}(\alpha) = a$;
+  \item \emph{sparse} if both $u$ and $v$ are sparse, where a vertex $w$ is
+    \emph{sparse} if $\abs{\operatorname{Suggest}(w)} \le 10/\varepsilon$;
+  \item \emph{good} if it is sparse and consistent.
+\end{itemize}
+\end{definition}
+
+\begin{lemma}[Claim 1]\label{L03:lem:claim1}
+The random decoding satisfies
+$\E_f[\mathrm{val}(f)] \ge \varepsilon^3/2000$. Hence some labeling of
+$\mathcal{G}$ has value at least $\varepsilon^3/2000$.
+\end{lemma}
+
+\begin{lemma}[Claim 2]\label{L03:lem:claim2}
+At least an $\varepsilon/20$ fraction of the edges are good.
+\end{lemma}
+
+\begin{proof}[Proof of \cref{L03:lem:claim1}, assuming \cref{L03:lem:claim2}]
+Let $(u, v)$ be a good edge, and let $a \in \operatorname{Suggest}(u)$ and
+$\alpha \in \operatorname{Suggest}(v)$ with $\pi_{uv}(\alpha) = a$. By
+sparsity, $f(u) = a$ with probability
+$1/\abs{\operatorname{Suggest}(u)} \ge \varepsilon/10$, and independently
+$f(v) = \alpha$ with probability at least $\varepsilon/10$. So $f$ satisfies
+$(u, v)$ with probability at least $(\varepsilon/10)^2$. By
+\cref{L03:lem:claim2} and linearity of expectation, the expected fraction
+of satisfied edges is at least
+\[
+  \frac{\varepsilon}{20} \cdot \Bigl(\frac{\varepsilon}{10}\Bigr)^2
+  = \frac{\varepsilon^3}{2000} .
+\]
+Some labeling attains at least the expectation.
+\end{proof}
+
+Two facts about cubes prepare the proof of \cref{L03:lem:claim2}.
+
+\begin{lemma}[Fact 1]\label{L03:lem:fact1}
+Let $(u, v)$ be an edge that is not consistent, with
+$\abs{\operatorname{Suggest}(u, v)} = t$. Then $\mathcal{S}^*$ covers
+\added{at most} a $1 - 2^{-t}$ fraction of $Q_{uv}$.
+\end{lemma}
+
+\begin{proof}
+\added{The sets of $\mathcal{S}^*$ that meet $Q_{uv}$ are the $S_{u,a}$ with
+$a \in \operatorname{Suggest}(u)$ and the $S_{v,\alpha}$ with
+$\alpha \in \operatorname{Suggest}(v)$. A point $x \in Q_{uv}$ is therefore
+uncovered exactly when $x_a = 1$ for all $a \in A \coloneqq
+\operatorname{Suggest}(u)$ and $x_b = 0$ for all
+$b \in B \coloneqq \pi_{uv}(\operatorname{Suggest}(v))$. Since the edge is
+not consistent, $A \cap B = \emptyset$, so these conditions fix
+$\abs{A} + \abs{B} \le t$ distinct coordinates, and the uncovered
+points form a $2^{-(\abs{A} + \abs{B})} \ge 2^{-t}$ fraction of the cube.
+Equality holds when $\pi_{uv}$ is injective on
+$\operatorname{Suggest}(v)$, but not in general: if
+$\operatorname{Suggest}(u) = \emptyset$ and $\operatorname{Suggest}(v)$
+consists of two labels with the same key, then $t = 2$ while half of the
+cube is covered.}
+\end{proof}
+
+\begin{lemma}[Fact 2, concavity]\label{L03:lem:fact2}
+Let $t_1, \dots, t_r \ge 0$ be reals with average
+$\bar{t} = (t_1 + \dots + t_r)/r$. Then
+\[
+  \sum_{i=1}^r \bigl(1 - 2^{-t_i}\bigr) \le r \bigl(1 - 2^{-\bar{t}}\bigr) ,
+\]
+with equality when $t_1 = \dots = t_r = \bar{t}$.
+\end{lemma}
+
+\begin{proof}
+By the inequality of arithmetic and geometric means,
+\[
+  \frac{1}{r} \sum_{i=1}^r 2^{-t_i}
+  \ge \Bigl(\prod_{i=1}^r 2^{-t_i}\Bigr)^{1/r}
+  = 2^{-\sum_i t_i / r} = 2^{-\bar{t}} . \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of \cref{L03:lem:claim2}]
+Suppose, for contradiction, that fewer than an $\varepsilon/20$ fraction of
+the edges are good. A consistent edge that is not good has an endpoint that
+is not sparse, so
+\[
+  \Pr_{(u,v)}[(u, v) \text{ consistent}]
+  \le \Pr[(u, v) \text{ good}] + \Pr[u \text{ not sparse}]
+    + \Pr[v \text{ not sparse}] .
+\]
+The first term is less than $\varepsilon/20$ by assumption. By Markov's
+inequality, $\Pr[u \text{ not sparse}] \le (\varepsilon/10)
+\E_u\bigl[\abs{\operatorname{Suggest}(u)}\bigr]$, and similarly for $v$;
+\added{by \cref{L03:lem:avg-suggest} the two expectations sum to at most
+$2$, so the last two terms sum to at most $\varepsilon/5$}. Hence fewer than
+an $\varepsilon/20 + \varepsilon/5 = \varepsilon/4$ fraction of the edges are
+consistent.
+
+Let $C$ be the set of consistent edges and $I = E \setminus C$ the set of
+inconsistent ones, so $c \coloneqq \abs{C}/\abs{E} < \varepsilon/4$ and
+$\abs{I} > (1 - \varepsilon/4)\abs{E}$. For an edge $e$, let $\mathrm{cov}_e$
+be the fraction of its cube covered by $\mathcal{S}^*$, and let
+$t_e = \abs{\operatorname{Suggest}(e)}$.
+
+\emph{The inconsistent edges get high coverage.} Each consistent edge
+contributes at most a full cube, so
+$\sum_{e \in I} \mathrm{cov}_e \ge (3/4 + \varepsilon)\abs{E} - \abs{C}$, and
+the average coverage over $I$ is
+\[
+  \frac{1}{\abs{I}} \sum_{e \in I} \mathrm{cov}_e
+  \ge \Bigl(\frac34 + \varepsilon - c\Bigr) \frac{\abs{E}}{\abs{I}}
+  \ge \frac34 + \varepsilon - c > \frac34 + \frac{3\varepsilon}{4} .
+\]
+
+\emph{The inconsistent edges have few suggestions.} By
+\cref{L03:lem:avg-suggest}, $\sum_{e \in E} t_e \le 2\abs{E}$, so the
+average of $t_e$ over $I$ is
+\[
+  \bar{t} \le \frac{2\abs{E}}{\abs{I}} < \frac{2}{1 - \varepsilon/4}
+  \le 2 + \varepsilon ,
+\]
+where the last step holds because $\varepsilon \le 2$.
+
+\emph{These two facts are incompatible.} By \cref{L03:lem:fact1,L03:lem:fact2}
+and since $1 - 2^{-t}$ increases with $t$,
+\[
+  \frac{1}{\abs{I}} \sum_{e \in I} \mathrm{cov}_e
+  \le \frac{1}{\abs{I}} \sum_{e \in I} \bigl(1 - 2^{-t_e}\bigr)
+  \le 1 - 2^{-\bar{t}}
+  \le 1 - 2^{-(2 + \varepsilon)}
+  = 1 - \frac14 \cdot 2^{-\varepsilon} .
+\]
+Since $2^{-\varepsilon} = e^{-\varepsilon \ln 2} \ge 1 - \varepsilon \ln 2$,
+the right-hand side is at most
+\[
+  1 - \frac14 (1 - \varepsilon \ln 2) = \frac34 + \frac{\varepsilon \ln 2}{4}
+  < \frac34 + \frac{3\varepsilon}{4} ,
+\]
+which contradicts the lower bound on the average coverage over $I$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L03:thm:soundness}]
+Combine \cref{L03:lem:claim1,L03:lem:claim2}.
+\end{proof}
+
+\subsection{Consequences}
+
+To recap, \cref{L03:thm:labelcover} says that it is NP-hard to distinguish
+label cover instances with $\mathrm{val}(\mathcal{G}) = 1$ from those with
+$\mathrm{val}(\mathcal{G}) < \eta$. The reduction says that if we could
+distinguish, in polynomial time, max-coverage instances with
+$\mathrm{val}(\mathcal{H}) = 1$ from those with
+$\mathrm{val}(\mathcal{H}) < 3/4 + \varepsilon$, then we could distinguish
+label cover instances with $\mathrm{val}(\mathcal{G}) = 1$ from those with
+$\mathrm{val}(\mathcal{G}) < \varepsilon^3/2000$.
+
+\begin{theorem}\label{L03:thm:main}
+For every \added{$\varepsilon \in (0, 1/4]$}, the
+$1$-vs-$(3/4 + \varepsilon)$ decision problem for max-coverage is NP-hard.
+\end{theorem}
+
+\begin{proof}
+Let $\eta = \varepsilon^3/2000$, and let $q = \mathrm{poly}(1/\eta)$ be as in
+\cref{L03:thm:labelcover}. Given a label cover instance $\mathcal{G}$ as in
+that theorem, build $\mathcal{H}$ in polynomial time; this is possible since
+$q$ is a constant. If $\mathrm{val}(\mathcal{G}) = 1$, then
+$\mathrm{val}(\mathcal{H}) = 1$ by \cref{L03:lem:completeness}. If
+$\mathrm{val}(\mathcal{G}) < \eta$, then $\mathrm{val}(\mathcal{H}) <
+3/4 + \varepsilon$ by \cref{L03:thm:soundness}. Hence a polynomial-time
+algorithm for the $1$-vs-$(3/4 + \varepsilon)$ decision problem for
+max-coverage would solve the $1$-vs-$\eta$ decision problem for max label
+cover, which is NP-hard.
+\end{proof}
+
+\begin{corollary}\label{L03:cor:approx}
+Let $\varepsilon \in (0, 1/4]$. If $\mathrm{P} \ne \mathrm{NP}$, then no
+polynomial-time algorithm approximates max-coverage within a factor of
+$3/4 + \varepsilon$.
+\end{corollary}
+
+\begin{proof}
+A $(3/4 + \varepsilon)$-approximation outputs a solution of value at least
+$3/4 + \varepsilon$ whenever the optimum is $1$, so it solves the
+$1$-vs-$(3/4 + \varepsilon)$ search problem. A polynomial-time algorithm for
+the search problem gives one for the decision problem (\cref{ch:L01}),
+which is NP-hard by \cref{L03:thm:main}.
+\end{proof}
+
+\begin{remark}
+A more elaborate reduction, from a $k$-partite version of label cover, shows
+that max-coverage cannot be approximated within any factor better than
+$1 - 1/e \approx 0.632$ unless $\mathrm{P} = \mathrm{NP}$
+\cite{feige1998threshold}; pipage rounding (\cref{ch:L02}) achieves this
+factor. A different extension proves the $\Omega(\log n)$ hardness of set
+cover. The first such result is due to Lund and Yannakakis
+\cite{lund1994hardness}; Feige \cite{feige1998threshold} obtained the tight
+factor $(1 - \varepsilon)\ln n$ under an assumption slightly stronger than
+$\mathrm{P} \ne \mathrm{NP}$; and Dinur and Steurer
+\cite{dinur2014analytical} proved it assuming only
+$\mathrm{P} \ne \mathrm{NP}$.
+\end{remark}

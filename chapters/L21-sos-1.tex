@@ -1,0 +1,563 @@
+\section{Strengthening Convex Relaxations: SDP Hierarchies I}\label{ch:L21}
+\chaptersource{Lecture of October 18, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+When the approximation ratio of a rounding algorithm matches the integrality
+gap of its relaxation, no algorithm analyzed against that relaxation can do
+better, and improving the ratio needs a stronger relaxation. This
+lecture and \cref{ch:L22,ch:L23} develop a systematic way to strengthen relaxations,
+the sum-of-squares hierarchy, and apply it to the Knapsack problem. We start
+with Knapsack itself: a greedy algorithm, analyzed through the natural linear
+programming relaxation, is a $1/2$-approximation, and the integrality gap of
+that relaxation is exactly $2$. We then view solutions of semidefinite
+programs as relaxations of probability distributions. We define
+pseudo-distributions on the hypercube and their degree, prove a
+Cauchy--Schwarz inequality for them, and show that optimizing over
+pseudo-distributions of degree $2t$ is a semidefinite program of size
+$n^{O(t)}$. For Max-Cut, degree $2$ gives the Goemans--Williamson relaxation
+of \cref{ch:L04}, and degree $2n$ gives the exact problem.
+
+\subsection{The knapsack problem}
+
+\begin{definition}\label{L21:def:knapsack}
+An instance of \emph{Knapsack} consists of $n$ items, where item $i \in [n]$
+has a \emph{size} $c_i > 0$ and a \emph{value} $v_i \ge 0$, and a
+\emph{capacity} $C$ with $c_i \le C$ for every $i$. The goal is to choose a
+set of items of total size at most $C$ and maximum total value:
+\[
+  \mathrm{OPT} \coloneqq \max \Bigl\{ \sum_{i=1}^n v_i x_i \Bigm|
+  x \in \{0,1\}^n,\ \sum_{i=1}^n c_i x_i \le C \Bigr\} .
+\]
+A vector $x \in \{0,1\}^n$, or the set $\{i : x_i = 1\}$, is
+\emph{feasible} if $\sum_i c_i x_i \le C$.
+\end{definition}
+
+In words, we collect as much value as possible while fitting the chosen items
+into the knapsack. The assumption $c_i \le C$ only removes items that fit in
+no feasible solution. Knapsack is NP-hard to solve
+exactly~\cite{karp1972reducibility}.
+
+\subsection{A greedy algorithm and the linear programming relaxation}
+
+After renumbering the items we may assume that
+\begin{equation}\label{L21:eq:density}
+  \frac{v_1}{c_1} \ge \frac{v_2}{c_2} \ge \dots \ge \frac{v_n}{c_n} ,
+\end{equation}
+that is, the items are sorted by their \emph{density of value}.
+
+\begin{algorithm}[Greedy]\label{L21:alg:greedy}
+With the items sorted as in~\eqref{L21:eq:density}, let $j \ge 0$ be the
+largest index with $\sum_{i=1}^{j} c_i \mathrel{\added{\le}} C$, and output
+the set $\{1, \dots, j\}$.
+\end{algorithm}
+
+We write $\mathrm{GREEDY}$ for the value $\sum_{i \le j} v_i$ of this set.
+
+\begin{theorem}\label{L21:thm:half}
+The better of the greedy set and a single item of maximum value is a
+$1/2$-approximation for Knapsack:
+\[
+  \max\Bigl\{ \mathrm{GREEDY},\ \max_{i \in [n]} v_i \Bigr\}
+  \ge \frac{1}{2}\, \mathrm{OPT} .
+\]
+\end{theorem}
+
+We prove the theorem by first analyzing the natural linear programming
+relaxation of Knapsack,
+\begin{equation}\label{L21:eq:lp}
+  \mathrm{LP} \coloneqq \max \Bigl\{ \sum_{i=1}^n v_i y_i \Bigm|
+  \sum_{i=1}^n c_i y_i \le C,\ 0 \le y_i \le 1 \text{ for all } i \Bigr\} .
+\end{equation}
+Every feasible $x \in \{0,1\}^n$ is a feasible solution of~\eqref{L21:eq:lp},
+so $\mathrm{OPT} \le \mathrm{LP}$.
+
+\begin{lemma}\label{L21:lem:lp}
+Let $c_1, \dots, c_n > 0$, $v_1, \dots, v_n \ge 0$ and $C \ge 0$.
+\added{The lemma does not assume $c_i \le C$; this matters when it is applied
+to the smaller instances in \cref{ch:L23}.} Then
+\[
+  \mathrm{LP} \le \mathrm{OPT} + \max_{i \in [n]} v_i .
+\]
+More precisely, with the items sorted as in~\eqref{L21:eq:density}: if
+$\sum_{i=1}^n c_i \le C$, then $\mathrm{LP} = \mathrm{OPT} = \sum_i v_i$.
+Otherwise let $k$ be the smallest index with $\sum_{i \le k} c_i > C$. Then
+the vector $y^*$ with
+\[
+  y^*_i =
+  \begin{cases}
+    1 & \text{for } i \le k-1, \\[2pt]
+    \dfrac{C - \sum_{j=1}^{k-1} c_j}{c_k} & \text{for } i = k, \\[6pt]
+    0 & \text{for } i > k
+  \end{cases}
+\]
+is an optimal solution of~\eqref{L21:eq:lp}, $0 \le y^*_k < 1$, and
+\[
+  \mathrm{LP} \mathrel{\added{\le}} \sum_{i=1}^{k-1} v_i + v_k
+  \le \mathrm{OPT} + \max_{i \ge k} v_i .
+\]
+\end{lemma}
+
+\begin{proof}
+If $\sum_i c_i \le C$, then $y = \one$ is feasible and gives every item its
+largest possible value, and so does the feasible set $[n]$; hence
+$\mathrm{LP} = \mathrm{OPT} = \sum_i v_i$. Assume from now on that
+$\sum_i c_i > C$, so that $k$ is defined. By the choice of $k$ we have
+$\sum_{i<k} c_i \le C < \sum_{i \le k} c_i$, which gives
+$0 \le y^*_k < 1$, and $y^*$ is feasible.
+
+\begin{claim}\label{L21:cl:exchange}
+Let $y$ be feasible for~\eqref{L21:eq:lp}, and let $i < j$ with $y_i < 1$
+and $y_j > 0$. Set
+$\delta \coloneqq \added{\min\{ y_j c_j / c_i,\ 1 - y_i \}}$, and let $y'$
+agree with $y$ except that $y'_i = y_i + \delta$ and
+$y'_j = y_j - \delta c_i / c_j$. Then $y'$ is feasible, its value is at
+least that of $y$, and $y'_i = 1$ or $y'_j = 0$.
+\end{claim}
+
+\begin{proof}
+By the choice of $\delta$ we have $0 \le y'_i \le 1$ and $0 \le y'_j \le 1$,
+and $c_i y'_i + c_j y'_j = c_i y_i + c_j y_j$, so $y'$ is feasible. The value
+changes by
+$\delta v_i - \delta c_i v_j / c_j = \delta c_i (v_i/c_i - v_j/c_j) \ge 0$,
+by~\eqref{L21:eq:density}. If $\delta = 1 - y_i$, then $y'_i = 1$;
+otherwise $\delta = y_j c_j / c_i$ and $y'_j = 0$.
+\end{proof}
+
+In words, moving size from a less dense item to a denser one never
+decreases the value. Iterating this exchange shows that an optimal solution
+has the form of $y^*$. \added{To make this precise, note that the optimal
+solutions of~\eqref{L21:eq:lp} form a nonempty compact set, and let $y$ be
+the lexicographically largest of them. If some $i < j$ had $y_i < 1$ and
+$y_j > 0$, then the vector $y'$ of \cref{L21:cl:exchange} would be optimal
+and lexicographically larger than $y$. Hence there is an index $m$ with
+$y_i = 1$ for $i < m$ and $y_i = 0$ for $i > m$. Since
+$\sum_{i < m} c_i \le \sum_i c_i y_i \le C$, the definition of $k$ gives
+$m \le k$. If $m < k$, then $y_m \le 1 = y^*_m$; if $m = k$, then
+$c_k y_k \le C - \sum_{i<k} c_i$, that is, $y_k \le y^*_k$. In both cases
+$y \le y^*$ coordinatewise, and since $v \ge 0$, the value of $y^*$ is at
+least $\mathrm{LP}$. Hence $y^*$ is optimal.}
+
+Consequently,
+\[
+  \mathrm{LP} = \sum_{i=1}^{k-1} v_i + y^*_k v_k
+  \mathrel{\added{\le}} \sum_{i=1}^{k-1} v_i + v_k
+  \le \mathrm{OPT} + \max_{i \ge k} v_i ,
+\]
+where the last step holds because the set $\{1, \dots, k-1\}$ is feasible,
+so its value is at most $\mathrm{OPT}$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L21:thm:half}]
+If $\sum_i c_i \le C$, the greedy set is $[n]$, which is optimal. Otherwise
+the greedy set is the largest prefix that fits, $\{1, \dots, k-1\}$ with $k$
+as in \cref{L21:lem:lp}, so $\mathrm{GREEDY} = \sum_{i<k} v_i$. By
+\cref{L21:lem:lp},
+\[
+  \mathrm{OPT} \le \mathrm{LP} \le \mathrm{GREEDY} + \max_{i} v_i
+  \le 2 \max\Bigl\{ \mathrm{GREEDY},\ \max_i v_i \Bigr\} .
+\]
+Every single item is feasible because $c_i \le C$, so both candidates are
+feasible solutions.
+\end{proof}
+
+The same chain bounds the linear program. Both $\mathrm{GREEDY}$ and
+$\max_i v_i$ are values of feasible solutions, so
+$\mathrm{LP} \le \mathrm{GREEDY} + \max_i v_i \le 2\,\mathrm{OPT}$. For a
+maximization problem, the \emph{integrality gap} of a relaxation is the
+supremum of $\mathrm{LP}/\mathrm{OPT}$ over all instances with
+$\mathrm{OPT} > 0$ (compare \cref{ch:L04}), so the integrality gap of
+\eqref{L21:eq:lp} is at most $2$. The next example shows that it is exactly
+$2$.
+
+\begin{example}\label{L21:ex:gap}
+Let $n \ge 2$ and $0 < \varepsilon < 1$, and take $c_i = v_i = 1$ for every
+$i$ and $C = 2 - \varepsilon$. Any two items have total size
+$2 > C$, so a feasible set has at most one item and $\mathrm{OPT} = 1$. The
+vector $y = (1, 1 - \varepsilon, 0, \dots, 0)$ is feasible
+for~\eqref{L21:eq:lp} with value $2 - \varepsilon$, and since $v_i = c_i$,
+every feasible $y$ has value $\sum_i c_i y_i \le C = 2 - \varepsilon$.
+Hence $\mathrm{LP} = 2 - \varepsilon$, and the integrality gap
+of~\eqref{L21:eq:lp} is at least $2 - \varepsilon$ for every
+$\varepsilon > 0$.
+\end{example}
+
+So the linear program cannot certify a ratio better than $1/2$. Knapsack
+nevertheless admits arbitrarily good approximations. Since Knapsack is a
+maximization problem, a $(1+\varepsilon)$-approximation here is a feasible
+solution of value at least $\mathrm{OPT}/(1+\varepsilon)$.
+
+\begin{theorem}\label{L21:thm:ptas}
+For every $\varepsilon > 0$ there is an algorithm that runs in time
+$n^{O(1/\varepsilon)}$ and outputs a $(1+\varepsilon)$-approximation for
+Knapsack.
+\end{theorem}
+
+This theorem has several proofs. The standard one rounds the values and uses
+dynamic programming\added{, and even runs in time polynomial in $n$ and
+$1/\varepsilon$}; see \cite[Section~3.1]{williamson2011design}. We do not
+repeat it. Instead, \cref{ch:L22,ch:L23} give a different proof that the
+value $\mathrm{OPT}$ can be approximated within a factor $1 + \varepsilon$
+in time $n^{O(1/\varepsilon)}$, through a stronger relaxation. This is our
+introduction to hierarchies of convex relaxations.
+
+\subsection{Strengthening relaxations}
+
+The approach of this course to an optimization problem has been to write a
+basic relaxation, round its solutions, and compare the result with the
+integrality gap. Suppose that the approximation ratio of the rounding is
+close to the integrality gap. One option is to prove that no efficient
+algorithm does better, as for Max-Cut (\cref{ch:L16,ch:L17,ch:L18}). The
+other is to look for a better algorithm through a better relaxation, as the
+triangle inequalities did for Sparsest Cut in the algorithm of Arora, Rao and
+Vazirani~\cite{arora2009expander} (\cref{ch:L10,ch:L11}).
+
+We now study a mechanical method to construct stronger relaxations. It adds
+extra variables and additional constraints, and the original variables are
+recovered as a projection of the new ones; such methods are often called
+\emph{lift-and-project} methods. Specifically, we study the
+\emph{sum-of-squares} method~\cite{parrilo2003semidefinite,lasserre2001global};
+see also the lecture notes~\cite{barak2016proofs}. Its starting point is a
+different way to think about semidefinite programs, one that suggests how to
+strengthen them: we regard a solution of a semidefinite program as a
+relaxation of a probability distribution over solutions.
+
+\subsection{Pseudo-distributions}
+
+Throughout this section, functions are defined on the hypercube
+$\{-1,1\}^n$. For $S \subseteq [n]$ we write
+$x_S \coloneqq \prod_{i \in S} x_i$, with $x_\emptyset = 1$. Since
+$x_i^2 = 1$ on the hypercube, $x_S x_T = x_{S \triangle T}$. By the Fourier
+expansion (\cref{ch:L16}), every function $f \colon \{-1,1\}^n \to \R$ can be
+written in a unique way as a multilinear polynomial,
+\[
+  f(x) = \sum_{S \subseteq [n]} \hat f(S)\, x_S .
+\]
+In particular, every function on the hypercube is a polynomial of degree at
+most $n$. The \emph{degree} of $f$ is the largest $|S|$ with
+$\hat f(S) \ne 0$. A polynomial of degree $d$ in $x_1, \dots, x_n$, restricted
+to the hypercube, is a function of degree at most $d$.
+
+\begin{definition}\label{L21:def:pd}
+A \emph{pseudo-distribution} on $\{-1,1\}^n$ is a function
+$D \colon \{-1,1\}^n \to \R$ with $\sum_{x} D(x) = 1$. For a function
+$f \colon \{-1,1\}^n \to \R$, the \emph{pseudo-expectation} of $f$ with
+respect to $D$ is
+\[
+  \pE_D f \coloneqq \sum_{x \in \{-1,1\}^n} f(x)\, D(x) .
+\]
+\end{definition}
+
+A pseudo-distribution is the analog of the mass function of a discrete
+probability distribution, except that it may take negative values. We write
+$\pE_D f(x)$ or $\pE f$ when convenient.
+
+\begin{example}\label{L21:ex:dist}
+Let $p \colon \{-1,1\}^n \to \R_{\ge 0}$ with $\sum_x p(x) = 1$, the mass
+function of a probability distribution. Then $p$ is a pseudo-distribution,
+and its pseudo-expectation is the expectation with respect to $p$:
+$\pE_p f = \E_{x \sim p} f(x)$.
+\end{example}
+
+As defined, a pseudo-distribution has none of the properties of a
+probability distribution except total mass $1$. We now force some nontrivial
+constraints of being a probability distribution on it.
+
+\begin{definition}\label{L21:def:degree}
+Let $d \ge 0$ be an integer. A pseudo-distribution $D$ on $\{-1,1\}^n$ is
+\emph{of degree $d$} if
+\[
+  \pE_D f^2 \ge 0 \quad \text{for every polynomial } f
+  \text{ of degree at most } d/2 .
+\]
+\end{definition}
+
+A pseudo-distribution of degree $d$ is also of every degree $d' \le d$.
+Pseudo-expectation is \emph{linear}: for all functions $f, g$ and reals
+$a, b$, $\pE(af + bg) = a\,\pE f + b\,\pE g$,
+directly from the definition.
+
+The mass function of a probability distribution is a pseudo-distribution of
+every degree, in particular of degree $2n$, since $\E f^2 \ge 0$ for every
+$f$. Degree $2n$ is a characterization of probability distributions.
+
+\begin{lemma}\label{L21:lem:deg2n}
+Every pseudo-distribution $D$ of degree $2n$ on $\{-1,1\}^n$ is the mass
+function of a probability distribution: $D(z) \ge 0$ for every
+$z \in \{-1,1\}^n$, and $\pE_D f = \E_{x \sim D} f(x)$ for every
+$f$.
+\end{lemma}
+
+\begin{proof}
+For $z \in \{-1,1\}^n$, let $\one_z \colon \{-1,1\}^n \to \{0,1\}$ be the
+indicator of $z$, that is, $\one_z(x) = 1$ if and only if $x = z$. It is the
+polynomial
+\[
+  \one_z(x) = \prod_{i=1}^n \frac{1 + z_i x_i}{2}
+\]
+of degree $n$. Since $D$ has degree $2n$, the number
+$p_z \coloneqq \pE_D \one_z^2$ is nonnegative. As functions,
+$\sum_z \one_z^2 = \sum_z \one_z = 1$, so by linearity
+\[
+  \sum_z p_z = \pE_D \sum_z \one_z^2 = \pE_D 1
+  = \sum_x D(x) = 1 .
+\]
+So the numbers $p_z$ form a probability distribution on $\{-1,1\}^n$.
+Moreover $\one_z^2 = \one_z$, so $p_z = \pE_D \one_z = D(z)$.
+Finally, every $f$ satisfies $f(x) = \sum_{z} f(z) \one_z(x)$, so
+\[
+  \pE_D f = \sum_{z} f(z)\, \pE_D \one_z
+  = \sum_z f(z)\, p_z = \E_{x \sim p} f(x) .
+\]
+Thus $\pE_D$ is the expectation with respect to the distribution
+$p = D$.
+\end{proof}
+
+\begin{remark}
+\Cref{L21:lem:deg2n} is an instance of a duality between probability
+distributions and nonnegative polynomials. \added{On the hypercube every
+nonnegative function $f$ is a square, $f = g^2$ with $g = \sqrt{f}$, and $g$
+is a polynomial of degree at most $n$. Hence a function $D$ with total mass
+$1$ has $\pE_D f \ge 0$ for every nonnegative $f$, which is what
+being a distribution means, exactly when it has degree $2n$.} Results that
+relate nonnegative polynomials to sums of squares are studied in real
+algebraic geometry under the name
+\emph{Positivstellensatz}~\cite{stengle1974nullstellensatz}.
+\end{remark}
+
+\subsection{The Cauchy--Schwarz inequality for pseudo-distributions}
+
+Many inequalities about expectations remain true for pseudo-expectations of
+low-degree polynomials, with the same proofs, as long as the proofs only use
+that squares have nonnegative expectation. The first example is the
+Cauchy--Schwarz inequality.
+
+\begin{lemma}[Cauchy--Schwarz inequality]\label{L21:lem:cs}
+Let $D$ be a pseudo-distribution on $\{-1,1\}^n$ of degree at least $2t$.
+Then for all polynomials $f$ and $g$ of degree at most $t$,
+\[
+  \pE_D fg \le \sqrt{\pE_D f^2}\,
+  \sqrt{\pE_D g^2} .
+\]
+\end{lemma}
+
+The square roots are defined because $D$ has degree at least $2t$.
+
+\begin{proof}
+For every real $c$, the polynomials $cf + g$ and $cf - g$ have degree at most
+$t$, so their squares have nonnegative pseudo-expectation. We use
+linearity throughout.
+
+\emph{Case 1: $\pE g^2 = 0$.} Let $c > 0$. Since
+$(cf+g)^2 - (cf-g)^2 = 4c fg$,
+\[
+  \pE fg
+  = \frac{\pE(cf+g)^2 - \pE(cf-g)^2}{4c}
+  \le \frac{\pE(cf+g)^2}{4c}
+  = \frac{c^2\, \pE f^2 + 2c\, \pE fg}{4c} ,
+\]
+where the last step uses $\pE g^2 = 0$. Rearranging gives
+$\pE fg \le \frac{c}{2}\, \pE f^2$ for every $c > 0$.
+Letting $c \to 0$ gives $\pE fg \le 0$, which is the claim. The
+case $\pE f^2 = 0$ is the same with $f$ and $g$ exchanged.
+
+\emph{Case 2: $\pE f^2 > 0$ and $\pE g^2 > 0$.} Write
+$\norm{f} \coloneqq (\pE f^2)^{1/2}$ and
+$\norm{g} \coloneqq (\pE g^2)^{1/2}$, and let
+$\bar f = f/\norm{f}$ and $\bar g = g/\norm{g}$. Then
+$\pE \bar f^2 = \pE \bar g^2 = 1$ and
+\[
+  0 \le \pE (\bar f - \bar g)^2
+  = \pE \bar f^2 + \pE \bar g^2
+    - 2\, \pE \bar f \bar g
+  = 2 - 2\, \pE \bar f \bar g .
+\]
+Hence $\pE \bar f \bar g \le 1$, that is,
+$\pE fg \le \norm{f}\, \norm{g}$.
+\end{proof}
+
+\begin{remark}
+The proof suggests a general strategy. Commit to the language of
+pseudo-distributions: to guess a true statement about them, and often to
+prove it, first ask what is true of actual distributions, and then check
+that the proof for distributions only uses the nonnegativity of expectations
+of low-degree squares.
+\end{remark}
+
+\subsection{Pseudo-moments and the moment matrix}
+
+\begin{definition}\label{L21:def:pmom}
+The \emph{pseudo-moments of degree $t$} of a pseudo-distribution $D$ on
+$\{-1,1\}^n$ are the numbers
+$\{ \pE_D x_S : S \subseteq [n],\ |S| \le t \}$, the
+pseudo-expectations of the monomials of degree at most $t$.
+\end{definition}
+
+We write $\binom{n}{\le t} \coloneqq \sum_{i=0}^{t} \binom{n}{i}$ for the
+number of sets $S \subseteq [n]$ with $|S| \le t$. Since every function is a
+linear combination of monomials, the pseudo-expectation of a polynomial of
+degree at most $t$ is determined by the pseudo-moments of degree $t$.
+
+\begin{lemma}\label{L21:lem:moment}
+Let $\{\gamma_S : S \subseteq [n],\ |S| \le 2t\}$ be real numbers with
+$\gamma_\emptyset = 1$. Let $M_t$ be the
+$\binom{n}{\le t} \times \binom{n}{\le t}$ matrix, with rows and columns
+indexed by the sets of size at most $t$, defined by
+\[
+  M_t(S, T) \coloneqq \gamma_{S \triangle T} .
+\]
+Then the $\gamma_S$ are the pseudo-moments of degree $2t$ of a
+pseudo-distribution of degree $2t$ on $\{-1,1\}^n$, that is,
+$\gamma_S = \pE_D x_S$ for $|S| \le 2t$, if and only if
+$M_t \succeq 0$.
+\end{lemma}
+
+We call $M_t$ the \emph{moment matrix}. When $\gamma_S = \pE_D x_S$,
+its entries are $M_t(S,T) = \pE_D x_{S \triangle T}
+= \pE_D x_S x_T$.
+
+\begin{proof}
+Let $D$ be a pseudo-distribution with $\pE_D x_S = \gamma_S$ for
+every $|S| \le 2t$. For a vector $v \in \R^{\binom{n}{\le t}}$, indexed like
+the rows of $M_t$, we have
+\[
+  v^{\top} M_t v
+  = \sum_{S,T} v_S v_T\, \pE_D x_{S \triangle T}
+  = \sum_{S,T} v_S v_T\, \pE_D x_S x_T
+  = \pE_D \sum_{S,T} v_S v_T\, x_S x_T
+  = \pE_D \Bigl( \sum_{S} v_S x_S \Bigr)^2 .
+\]
+Every polynomial $f$ of degree at most $t$ has the form
+$f = \sum_{|S| \le t} v_S x_S$. Hence $v^{\top} M_t v \ge 0$ for every $v$ if
+and only if $\pE_D f^2 \ge 0$ for every $f$ of degree at most $t$,
+that is, $M_t \succeq 0$ if and only if $D$ has degree $2t$.
+
+It remains to see that some pseudo-distribution has the prescribed
+pseudo-moments. \added{Let
+$D(x) \coloneqq 2^{-n} \sum_{|U| \le 2t} \gamma_U\, x_U$. Since
+$\sum_x x_U x_S$ equals $2^n$ if $U = S$ and $0$ otherwise, we get
+$\pE_D x_S = \gamma_S$ for every $|S| \le 2t$, and in particular
+$\sum_x D(x) = \gamma_\emptyset = 1$.} So the $\gamma_S$ are the
+pseudo-moments of a pseudo-distribution of degree $2t$ if and only if
+$M_t \succeq 0$.
+\end{proof}
+
+Thus, to check whether $\binom{n}{\le 2t}$ given numbers are the
+pseudo-moments of a pseudo-distribution of degree $2t$, it suffices to check
+whether the moment matrix $M_t$ is positive semidefinite.
+
+\begin{corollary}[Degree-$2t$ sum-of-squares]\label{L21:cor:sos}
+Let $p$ be a polynomial of degree at most \added{$2t$} on $\{-1,1\}^n$. Then
+the problem
+\begin{equation}\label{L21:eq:sos}
+  \mathrm{SOS}_{2t}(p) \coloneqq
+  \max \bigl\{ \pE_D\, p \bigm| D \text{ a pseudo-distribution on }
+  \{-1,1\}^n \text{ of degree } 2t \bigr\}
+\end{equation}
+is a semidefinite program with $\binom{n}{\le 2t}$ variables and one
+semidefinite constraint of size $\binom{n}{\le t}$. It can be written down in
+time $n^{O(t)}$.
+\end{corollary}
+
+\begin{proof}
+Write $p = \sum_{|S| \le 2t} \hat p(S)\, x_S$. Then
+$\pE_D\, p = \sum_S \hat p(S)\, \pE_D x_S$ depends only
+on the pseudo-moments of degree $2t$, linearly. By \cref{L21:lem:moment},
+\eqref{L21:eq:sos} equals the semidefinite program
+\[
+  \max\Bigl\{ \sum_{|S| \le 2t} \hat p(S)\, \gamma_S \Bigm|
+  \gamma_\emptyset = 1,\ M_t \succeq 0 \Bigr\}
+\]
+in the variables $\gamma_S$, $|S| \le 2t$. \added{The maximum is attained: the
+diagonal entries of $M_t$ are $\gamma_\emptyset = 1$, so every entry of a
+feasible $M_t$ lies in $[-1, 1]$, and every $\gamma_S$ with $|S| \le 2t$ is
+an entry of $M_t$. Hence the feasible set is compact.}
+\end{proof}
+
+As usual, such a semidefinite program is solved up to an arbitrarily small
+additive error (\cref{ch:L04,ch:L25}).
+
+Since every probability distribution is a pseudo-distribution of every
+degree (\cref{L21:ex:dist}),
+\[
+  \mathrm{SOS}_{2t}(p)
+  \ge \max_{D \text{ a distribution on } \{-1,1\}^n} \E_D\, p
+  = \max_{x \in \{-1,1\}^n} p(x) .
+\]
+So the degree-$2t$ sum-of-squares program for maximizing
+$\pE\, p$ is a relaxation of the problem of maximizing $p$ over
+$\{-1,1\}^n$.
+
+\subsection{Example: Max-Cut}
+
+\begin{example}\label{L21:ex:maxcut}
+Let $G = ([n], E)$ be a graph with $m = |E| \ge 1$ edges, and let
+\[
+  p_G(x) \coloneqq \frac{1}{2} - \added{\frac{1}{2m}}
+  \sum_{\{i,j\} \in E} x_i x_j
+  = \frac{1}{m} \sum_{\{i,j\} \in E} \frac{1 - x_i x_j}{2} .
+\]
+For $x \in \{-1,1\}^n$, $p_G(x)$ is the fraction of edges cut by the cut
+$\{i : x_i = 1\}$, so $\max_x p_G(x) = \operatorname{maxcut}(G)$ in the
+notation of \cref{ch:L04}. The polynomial $p_G$ has degree $2$, and its
+degree-$2$ sum-of-squares relaxation is
+\[
+  \mathrm{SOS}_2(p_G)
+  = \max \Bigl\{ \frac{1}{2} - \frac{1}{2m} \sum_{\{i,j\} \in E} M_1(\{i\},\{j\})
+  \Bigm| M_1 \succeq 0 \Bigr\} ,
+\]
+where $M_1$ is the moment matrix of degree $2$, indexed by $\emptyset$ and
+the singletons, with $M_1(\{i\},\{j\}) = \pE\, x_i x_j$ and
+$M_1(\{i\},\{i\}) = \pE\, x_\emptyset = 1$. This is the
+Goemans--Williamson semidefinite program for Max-Cut (\cref{ch:L04},
+\cite{goemans1995improved}),
+\[
+  \max \Bigl\{ \frac{1}{m} \sum_{\{i,j\} \in E} \frac{1 - X_{ij}}{2} \Bigm|
+  X \in \R^{n \times n},\ X \succeq 0,\ X_{ii} = 1 \text{ for all } i \Bigr\} .
+\]
+\added{Indeed, write
+$M_1 = \begin{pmatrix} 1 & \mu^{\top} \\ \mu & X \end{pmatrix}$ with
+$\mu_i = \pE\, x_i$ and $X_{ij} = \pE\, x_i x_j$. If
+$M_1 \succeq 0$, then its principal submatrix $X$ is positive semidefinite
+with unit diagonal, and the two objectives agree. Conversely, for $X$
+feasible for the Goemans--Williamson program, the choice $\mu = 0$ gives
+$M_1 = \begin{pmatrix} 1 & 0 \\ 0 & X \end{pmatrix} \succeq 0$ with the same
+objective value. Hence the two programs have the same optimal value.} Thus
+the Goemans--Williamson relaxation is simply the degree-$2$ sum-of-squares
+relaxation of Max-Cut.
+\end{example}
+
+\subsection{The sum-of-squares hierarchy}
+
+Let $p$ be a polynomial of degree at most $2t_0$. At the other extreme from
+degree $2$, by \cref{L21:lem:deg2n} the pseudo-distributions of degree $2n$
+are exactly the probability distributions, so $\mathrm{SOS}_{2n}(p)$ is the
+exact, integral problem $\max_x p(x)$. A pseudo-distribution of degree
+$2t+2$ is also one of degree $2t$, so raising the degree can only shrink the
+feasible set. We get a hierarchy of relaxations, shown in
+\cref{L21:fig:ladder}:
+\begin{equation}\label{L21:eq:ladder}
+  \max_{x \in \{-1,1\}^n} p(x) = \mathrm{SOS}_{2n}(p) \le \dots
+  \le \mathrm{SOS}_{2t_0 + 2}(p) \le \mathrm{SOS}_{2t_0}(p) .
+\end{equation}
+Increasing the degree gives tighter relaxations at the cost of larger
+running times: by \cref{L21:cor:sos}, degree $2t$ costs time $n^{O(t)}$. In
+particular, every constant degree gives a polynomial-time relaxation. This
+is the mechanical method for constructing stronger relaxations that we set
+out to find.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=0.75cm]
+  \draw[thick] (0,0) -- (0,5);
+  \draw[thick] (2,0) -- (2,5);
+  \foreach \y in {0.5,1.5,2.5,3.5,4.5} \draw (0,\y) -- (2,\y);
+  \node[right] at (2.2,0.5) {degree $2$: the Goemans--Williamson SDP for Max-Cut};
+  \node[right] at (2.2,1.5) {degree $4$};
+  \node[right] at (2.2,2.5) {$\vdots$};
+  \node[right] at (2.2,3.5) {degree $2t$: time $n^{O(t)}$};
+  \node[right] at (2.2,4.5) {degree $2n$: the exact problem};
+  \draw[-{Stealth}] (-0.5,0.5) -- node[left,align=right] {tighter,\\slower} (-0.5,4.5);
+\end{tikzpicture}
+\caption{The sum-of-squares hierarchy: each rung is a relaxation at least as
+tight as the rungs below it.}
+\label{L21:fig:ladder}
+\end{figure}

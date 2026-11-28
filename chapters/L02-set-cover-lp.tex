@@ -1,0 +1,579 @@
+\section{Set Cover and Max-Coverage: LP-Based Techniques}\label{ch:L02}
+\chaptersource{Lecture of September 1, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+This lecture continues the study of set cover begun in \cref{ch:L01}. We
+first show that the logarithmic guarantee of the greedy algorithm is
+essentially tight, then extend greedy to weighted set cover and prove its
+$H_n$ guarantee by a charging argument. The second half introduces the
+relax-and-round paradigm for linear programs: randomized rounding of the set
+cover LP gives an $O(\log n)$-approximation, and a hypercube instance shows
+that the integrality gap of this LP is $\Omega(\log n)$, so no rounding of it
+can do much better. Finally, for max-$k$-coverage, pipage rounding turns an
+optimal LP solution into $k$ sets covering at least a $1 - 1/e$ fraction of
+the optimum, deterministically. Chapter~1 of \cite{williamson2011design}
+covers most of these set cover algorithms.
+
+Throughout the lecture, $(U, \{S_1, \dots, S_m\})$ is a set system with
+$n = \abs{U} \ge 1$ elements and $\bigcup_i S_i = U$, as in \cref{ch:L01};
+$c_S \ge 0$ is the cost of a set $S$, and $\mathrm{OPT}$ is the optimal
+value.
+
+\subsection{An algorithmic gap for greedy}
+
+The greedy algorithm of \cref{ch:L01} uses at most
+$\lfloor \mathrm{OPT} \cdot \ln n \rfloor + 1$ sets. It does not do
+substantially better, even for unweighted set cover. We start with a simple
+instance on which greedy is off by a factor of about $\log_2 n / 2$.
+
+\begin{example}\label{L02:ex:gap2}
+Let $T \ge 2$ and $W = 2^T - 1$. The universe $U$ is a grid of two rows and
+$W$ columns, so $n = 2W$. The sets are the two rows $R_1, R_2$ and $T$
+\emph{column blocks} $C_1, \dots, C_T$: the columns are split into
+consecutive blocks of widths $2^{T-1}, 2^{T-2}, \dots, 2, 1$, and $C_j$
+consists of all elements in the $j$-th block, in both rows (see
+\cref{L02:fig:gap2}). The two rows form a cover, and no single set covers
+$U$, so $\mathrm{OPT} = 2$.
+
+We claim that greedy picks $C_1, C_2, \dots, C_T$, in this order. Before
+step $j$, suppose that exactly the columns of $C_j, \dots, C_T$ are
+uncovered, which holds for $j = 1$. Their total width is
+$2^{T-j+1} - 1$, so each row covers $2^{T-j+1} - 1$ uncovered elements,
+while $C_j$ covers $2 \cdot 2^{T-j} = 2^{T-j+1}$ of them and every later
+block covers fewer. \added{Hence $C_j$ covers strictly more uncovered
+elements than any other set, so greedy picks it whatever its tie-breaking
+rule, and the assumption holds again before step $j + 1$.} Greedy thus uses
+$T = \log_2(n/2 + 1)$ sets, and its ratio on this instance is
+\[
+  \frac{\mathrm{ALG}}{\mathrm{OPT}} = \frac{T}{2}
+  = \frac{\log_2(n + 2) - 1}{2} \ge \frac{\log_2 n - 1}{2} ,
+\]
+which is about $\ln n / (2 \ln 2) \approx 0.72 \ln n$.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=0.6cm, y=0.8cm]
+  \foreach \c in {1,...,15} {
+    \fill (\c, 1) circle (1.6pt);
+    \fill (\c, 2) circle (1.6pt);
+  }
+  \draw[rounded corners=3pt] (0.45, 1.78) rectangle (15.55, 2.22);
+  \draw[rounded corners=3pt] (0.45, 0.78) rectangle (15.55, 1.22);
+  \node[left] at (0.4, 2) {$R_1$};
+  \node[left] at (0.4, 1) {$R_2$};
+  \draw[dashed] (0.65, 0.55) rectangle (8.35, 2.45);
+  \draw[dashed] (8.65, 0.55) rectangle (12.35, 2.45);
+  \draw[dashed] (12.65, 0.55) rectangle (14.35, 2.45);
+  \draw[dashed] (14.65, 0.55) rectangle (15.35, 2.45);
+  \node[below] at (4.5, 0.5) {$C_1$};
+  \node[below] at (10.5, 0.5) {$C_2$};
+  \node[below] at (13.5, 0.5) {$C_3$};
+  \node[below] at (15, 0.5) {$C_4$};
+\end{tikzpicture}
+\caption{The instance of \cref{L02:ex:gap2} for $T = 4$: $n = 30$ elements
+(dots), two rows $R_1, R_2$ (solid) forming an optimal cover, and column
+blocks $C_1, \dots, C_4$ (dashed) of widths $8, 4, 2, 1$, which greedy picks
+one after the other.}
+\label{L02:fig:gap2}
+\end{figure}
+
+To approach $\ln n$, use $k$ rows instead of two, so that $\mathrm{OPT} \le k$,
+and column blocks each of which covers about a $1/k$ fraction of what remains
+uncovered. Greedy then needs about $\log_{1/(1 - 1/k)} n$ sets, and its ratio
+is about
+\[
+  \frac{\log_{1/(1 - 1/k)} n}{k}
+  = \frac{\ln n}{k \ln\bigl(1/(1 - 1/k)\bigr)}
+  = \Bigl(1 - \Theta\Bigl(\frac{1}{k}\Bigr)\Bigr) \ln n ,
+\]
+because $\ln(1 + x) = x \pm \Theta(x^2)$ for small $x$. The following
+proposition makes this estimate precise.
+
+\begin{proposition}\label{L02:prop:gap}
+For every $\varepsilon \in (0, 1)$ and every $N$, there is an instance of
+unweighted set cover with $n \ge N$ elements on which greedy uses at least
+$(1 - \varepsilon)(\ln n) \cdot \mathrm{OPT}$ sets.
+\end{proposition}
+
+\begin{proof}
+\added{Fix integers $k \ge 2$ and $T \ge 1$. Define widths backward,
+for $j = T, T - 1, \dots, 1$, by
+\[
+  w_j = \Bigl\lfloor \frac{r_{j+1}}{k - 1} \Bigr\rfloor + 1 ,
+  \qquad\text{where } r_j \coloneqq w_j + w_{j+1} + \dots + w_T
+  \text{ and } r_{T+1} \coloneqq 0 ,
+\]
+so that $w_T = 1$, and let $W = r_1$. The universe is a grid of $k$ rows and $W$ columns, so
+$n = kW$. The sets are the $k$ rows, which form a cover, so
+$\mathrm{OPT} \le k$, and column blocks $C_1, \dots, C_T$ of widths
+$w_1, \dots, w_T$ as in \cref{L02:ex:gap2}. The widths are nonincreasing,
+because $r_{j+1} \ge r_{j+2}$, and $(k - 1) w_j > r_{j+1}$, that is,
+$k w_j > r_j$, for every $j$.
+
+Greedy picks the blocks $C_1, \dots, C_T$ and no row. Indeed, if before some
+step exactly the columns of $C_j, \dots, C_T$ are uncovered, then each row
+covers $r_j$ uncovered elements, while $C_j$ covers $k w_j > r_j$ of them,
+the largest number among the blocks. So greedy picks $C_j$ or, in case of a
+tie, a later block of the same width; since blocks of equal width are
+interchangeable, we may relabel so that it picks $C_j$. Hence greedy uses
+$T$ sets.
+
+It remains to compare $T$ with $\ln n$. From
+$r_j = r_{j+1} + w_j \le \frac{k}{k-1} r_{j+1} + 1$ and
+$1 + k \le \frac{k^2}{k - 1}$ we get
+$r_j + k \le \frac{k}{k-1} (r_{j+1} + k)$, so
+\[
+  n = kW \le k (r_1 + k) \le k (k + 1)
+  \Bigl(\frac{k}{k-1}\Bigr)^{T-1} .
+\]
+Moreover $k \ln\frac{k}{k-1} = -k \ln(1 - 1/k) \le 1 + 1/k$, because
+$-\ln(1 - x) \le x + x^2$ for $0 \le x \le 1/2$. Taking logarithms,
+\[
+  \frac{\mathrm{ALG}}{\mathrm{OPT}} \ge \frac{T}{k}
+  \ge \frac{\ln n - \ln(k(k+1))}{k \ln\frac{k}{k-1}}
+  \ge \frac{\ln n - 2 \ln(k + 1)}{1 + 1/k}
+\]
+whenever the numerator $\ln n - 2\ln(k+1)$ is nonnegative. Now choose
+$k = \lceil 2/\varepsilon \rceil$, so that $1/(1 + 1/k) \ge 1 - \varepsilon/2$,
+and then $T$ so large that $n \ge N$ and $2 \ln(k + 1) \le
+(\varepsilon/2) \ln n$; this is possible because $n \ge W \ge T$. Then
+$\mathrm{ALG}/\mathrm{OPT} \ge (1 - \varepsilon/2)^2 \ln n
+\ge (1 - \varepsilon) \ln n$.}
+\end{proof}
+
+So greedy is no better than $(1 - \varepsilon) \ln n$, and better guarantees
+require other algorithms. Before turning to them, we extend greedy to
+weighted set cover.
+
+\subsection{Greedy for weighted set cover}
+
+\added{In this subsection all costs are positive. Sets of cost zero can be
+added to every solution for free, after which their elements are removed.}
+
+\begin{algorithm}[Greedy for weighted set cover]\label{L02:alg:wgreedy}
+While some element is uncovered, let $U'$ be the set of uncovered elements
+and pick a set $S$ that maximizes $\abs{S \cap U'} / c_S$, the number of
+newly covered elements per unit cost.
+\end{algorithm}
+
+In the analysis, let $S_t$ be the $t$-th set picked, $c_t$ its cost,
+$C_t = c_1 + \dots + c_t$, $n_t$ the number of elements still uncovered
+after $t$ steps (so $n_0 = n$), and $\tau$ the number of steps.
+
+\begin{lemma}\label{L02:lem:greedy-step}
+For every step $t$,
+\[
+  \frac{n_{t-1} - n_t}{c_t} \ge \frac{n_{t-1}}{\mathrm{OPT}} ,
+  \qquad\text{that is,}\qquad
+  c_t \le \mathrm{OPT} \cdot \frac{n_{t-1} - n_t}{n_{t-1}} .
+\]
+\end{lemma}
+
+\begin{proof}
+The sets of an optimal cover have total cost $\mathrm{OPT}$, and together
+they cover the $n_{t-1}$ elements that are uncovered before step $t$. If
+each of them had fewer than $n_{t-1} / \mathrm{OPT}$ newly covered elements
+per unit cost, they would cover fewer than
+$\sum_S c_S \cdot n_{t-1} / \mathrm{OPT} = n_{t-1}$ of these elements. Hence
+one of them has ratio at least $n_{t-1} / \mathrm{OPT}$, and the set chosen
+by greedy has at least the same ratio.
+\end{proof}
+
+\begin{theorem}\label{L02:thm:wgreedy}
+Greedy is a \added{$(1 + \ln n)$}-approximation for weighted set cover.
+\end{theorem}
+
+\begin{proof}
+By \cref{L02:lem:greedy-step}, $n_t \le n_{t-1} (1 - c_t / \mathrm{OPT})$ for
+every $t$, and the factor is nonnegative because $n_t \ge 0$. Hence
+\[
+  n_t \le n \Bigl(1 - \frac{c_1}{\mathrm{OPT}}\Bigr)
+  \Bigl(1 - \frac{c_2}{\mathrm{OPT}}\Bigr) \cdots
+  \Bigl(1 - \frac{c_t}{\mathrm{OPT}}\Bigr)
+  \le n \exp\Bigl(\added{-}\frac{C_t}{\mathrm{OPT}}\Bigr) .
+\]
+\added{Since the last step starts with an uncovered element,
+$1 \le n_{\tau-1} \le n \exp(-C_{\tau-1} / \mathrm{OPT})$, so
+$C_{\tau-1} \le \mathrm{OPT} \cdot \ln n$. The last set costs
+$c_\tau \le \mathrm{OPT}$ by \cref{L02:lem:greedy-step}. Hence the total
+cost is $C_\tau \le (1 + \ln n) \cdot \mathrm{OPT}$.}
+\end{proof}
+
+A charging argument gives the sharper bound $H_n \cdot \mathrm{OPT}$, where
+$H_n = 1 + \frac12 + \dots + \frac1n \le 1 + \ln n$ is the $n$-th harmonic
+number.
+
+\begin{theorem}[Chv\'atal~{\cite{chvatal1979greedy}}]\label{L02:thm:Hn}
+The cost of the greedy solution is at most $H_n \cdot \mathrm{OPT}$.
+\end{theorem}
+
+\begin{proof}
+By \cref{L02:lem:greedy-step}, and since each of the $n_{t-1} - n_t$
+numbers $1/j$ with $n_t < j \le n_{t-1}$ is at least $1/n_{t-1}$,
+\[
+  c_t \le \mathrm{OPT} \cdot \frac{n_{t-1} - n_t}{n_{t-1}}
+  \le \mathrm{OPT} \sum_{j = n_t + 1}^{n_{t-1}} \frac{1}{j} .
+\]
+Summing over $t = 1, \dots, \tau$, the ranges of $j$ partition
+$\{1, \dots, n\}$, because $n_0 = n$ and $n_\tau = 0$. Hence
+\[
+  \mathrm{ALG} = \sum_{t=1}^{\tau} c_t
+  \le \mathrm{OPT} \Bigl(\frac{1}{n} + \frac{1}{n-1} + \dots + 1\Bigr)
+  = H_n \cdot \mathrm{OPT} . \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Second proof (charging to elements)]
+When greedy picks $S_t$, charge its cost $c_t$ equally to the
+$n_{t-1} - n_t$ elements it newly covers. Every element is charged exactly
+once, so the total charge is $\mathrm{ALG}$.
+
+Fix a set $S^*$ of an optimal cover, and let $e_1, \dots, e_s$ be its
+elements in the order in which greedy covers them (breaking ties
+arbitrarily). Just before $e_j$ is covered, say at step $t$, the elements
+$e_j, \dots, e_s$ are uncovered, so $S^*$ would cover at least $s - j + 1$
+new elements, at ratio at least $(s - j + 1)/c_{S^*}$. Greedy picked a set
+at least as good, so the charge to $e_j$ is
+\[
+  \frac{c_t}{n_{t-1} - n_t} \le \frac{c_{S^*}}{s - j + 1} .
+\]
+Summing over $j$, the elements of $S^*$ receive a total charge of at most
+$c_{S^*} (1/s + 1/(s-1) + \dots + 1) = c_{S^*} H_s \le c_{S^*} H_n$. Every
+element lies in some set of the optimal cover, so the total charge is at
+most $\sum_{S^*} c_{S^*} H_n = H_n \cdot \mathrm{OPT}$.
+\end{proof}
+
+\subsection{Linear programming relaxations}
+
+LP-based algorithms follow the \emph{relax-and-round} paradigm:
+\begin{enumerate}
+  \item write an integer (linear) program (IP) for the problem;
+  \item relax it to a linear program (LP) by dropping the integrality
+    constraints;
+  \item solve the LP, which takes polynomial time (see \cref{ch:L25});
+  \item round the fractional solution to an integral one.
+\end{enumerate}
+For a minimization problem the analysis usually has three parts: the IP is
+exact, $\mathrm{IP}(I) = \mathrm{OPT}(I)$; the relaxation can only lower the
+optimum, $\mathrm{LP}(I) \le \mathrm{IP}(I)$; and the rounding loses a factor
+$\alpha$, $\mathrm{ALG}(I) \le \alpha \cdot \mathrm{LP}(I)$. Together these
+give $\mathrm{ALG}(I) \le \alpha \cdot \mathrm{OPT}(I)$.
+
+For set cover, take a variable $x_S$ for each set $S \in \{S_1, \dots,
+S_m\}$. The IP and its LP relaxation are
+\begin{equation}\label{L02:eq:sclp}
+  \begin{aligned}
+    \min \quad & \sum_S c_S x_S \\
+    \text{s.t.} \quad & \sum_{S \colon e \in S} x_S \ge 1
+      && \text{for all } e \in U, \\
+    & x_S \in \{0, 1\} \text{ (IP)}, \qquad x_S \ge 0 \text{ (LP)}
+      && \text{for all } S .
+  \end{aligned}
+\end{equation}
+We may assume that an optimal LP solution satisfies $x_S \le 1$ for all $S$:
+replacing $x_S$ by $\min(x_S, 1)$ keeps every constraint satisfied and does
+not increase the cost.
+
+\subsection{Randomized rounding for set cover}
+
+Think of each $x_S \in [0, 1]$ as a probability.
+
+\begin{algorithm}[Randomized rounding with clean-up]\label{L02:alg:rr}
+Let $x$ be an optimal solution of the LP \eqref{L02:eq:sclp} with
+$0 \le x_S \le 1$ for all $S$, and let $T \ge 0$ be an integer.
+\begin{enumerate}
+  \item In each of $T$ rounds, select each set $S$ independently with
+    probability $x_S$.
+  \item Clean-up: for each element $e$ not covered by a selected set, select
+    a cheapest set containing $e$.
+\end{enumerate}
+Output all selected sets.
+\end{algorithm}
+
+The clean-up step guarantees that the output is always a cover. For each
+element $e$, let $c_{\min}(e) = \min_{S \ni e} c_S$ be the cost of a cheapest
+set containing $e$.
+
+\begin{lemma}\label{L02:lem:rr}
+The output of \cref{L02:alg:rr} has expected cost at most
+\[
+  T \cdot \mathrm{LP}(I) + e^{-T} \sum_{e \in U} c_{\min}(e) .
+\]
+\end{lemma}
+
+\begin{proof}
+The cost of the output is at most the total cost of the sets selected in the
+rounds plus the cost of the clean-up. By linearity of expectation, the
+expected cost of the sets selected in one round is
+$\sum_S c_S \Pr[S \text{ selected}] = \sum_S c_S x_S = \mathrm{LP}(I)$.
+For an element $e$, the probability that no set containing $e$ is selected
+in one round is
+\[
+  \prod_{S \ni e} (1 - x_S) \le \exp\Bigl(-\sum_{S \ni e} x_S\Bigr)
+  \le e^{-1} ,
+\]
+by $1 - x \le e^{-x}$ and the LP constraint for $e$. Since the rounds are
+independent, $e$ is uncovered after $T$ rounds with probability at most
+$e^{-T}$, and only then does the clean-up pay $c_{\min}(e)$ for it. Linearity
+of expectation again bounds the expected clean-up cost by
+$e^{-T} \sum_e c_{\min}(e)$.
+\end{proof}
+
+\begin{theorem}\label{L02:thm:rr}
+With $T = \added{\lceil \ln n \rceil}$, \cref{L02:alg:rr} outputs a cover of
+expected cost at most
+$\added{(\lceil \ln n \rceil + 1)} \cdot \mathrm{LP}(I)
+\le \added{(\lceil \ln n \rceil + 1)} \cdot \mathrm{OPT}(I)$.
+\end{theorem}
+
+\begin{proof}
+For every element $e$, the LP value is at least the cost of a cheapest set
+covering $e$:
+\[
+  \mathrm{LP}(I) = \sum_S c_S x_S \ge \sum_{S \ni e} c_S x_S
+  \ge c_{\min}(e) \sum_{S \ni e} x_S \ge c_{\min}(e) .
+\]
+Hence $\sum_e c_{\min}(e) \le n \cdot \mathrm{LP}(I)$, and since
+$e^{-\lceil \ln n \rceil} \le 1/n$, \cref{L02:lem:rr} bounds the expected cost by
+$\lceil \ln n \rceil \cdot \mathrm{LP}(I) + \mathrm{LP}(I)$.
+\end{proof}
+
+\begin{homework}\label{L02:hw:B}
+Suppose that every set has at most $B$ elements, where \added{$B \ge 2$}.
+Show that LP rounding gives an $O(\log B)$-approximation, and that greedy
+does too.
+\end{homework}
+
+\Cref{L02:fig:numberline} summarizes the chain of inequalities behind
+\cref{L02:thm:rr}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \draw[thick] (0, 0) -- (9, 0);
+  \draw[->] (6.8, -1.3) -- (8.8, -1.3) node[right] {increasing};
+  \foreach \x/\lab in {1.5/{$\mathrm{LP}(I)$}, 4.5/{$\mathrm{OPT}(I) = \mathrm{IP}(I)$}, 7.5/{$\mathrm{ALG}(I)$}} {
+    \draw (\x, -0.15) -- (\x, 0.15);
+    \node[below] at (\x, -0.2) {\lab};
+  }
+  \draw[<->] (1.5, 0.5) -- (7.5, 0.5);
+  \node[above] at (4.5, 0.5) {factor at most $\lceil \ln n \rceil + 1$};
+\end{tikzpicture}
+\caption{The values for a set cover instance $I$, in increasing order. The
+rounding of \cref{L02:thm:rr} loses a factor of at most
+$\lceil \ln n \rceil + 1$ against the LP value, and hence against the
+optimum.}
+\label{L02:fig:numberline}
+\end{figure}
+
+\subsection{Algorithmic gaps and integrality gaps}
+
+Two questions measure the limits of this approach.
+\begin{enumerate}
+  \item \emph{Algorithmic gap}: whether some instance has
+    $\mathrm{ALG}(I)/\mathrm{OPT}(I) = \Omega(\log n)$ for this LP and
+    rounding. Such an instance shows that this particular algorithm cannot
+    beat $\Theta(\log n)$.
+  \item \emph{Integrality gap}: whether some instance has
+    $\mathrm{OPT}(I)/\mathrm{LP}(I) = \Omega(\log n)$. The
+    \emph{integrality gap} of the LP is the supremum of
+    $\mathrm{OPT}(I)/\mathrm{LP}(I)$ over all instances with
+    $\mathrm{LP}(I) > 0$. A large integrality gap shows that no rounding of
+    this LP can beat the logarithmic approximation, as long as its analysis
+    compares the output with the LP value, as in
+    $\mathrm{ALG}(I) \le \alpha \cdot \mathrm{LP}(I)$.
+\end{enumerate}
+
+\begin{homework}\label{L02:hw:algogap}
+Show that \cref{L02:alg:rr} with $T = \lceil \ln n \rceil$ has an algorithmic
+gap of $\Omega(\log n)$: there are instances, with optimal LP solutions $x$,
+on which its expected cost is $\Omega(\log n) \cdot \mathrm{OPT}(I)$.
+\end{homework}
+
+\begin{proposition}\label{L02:prop:intgap}
+Let $d \ge 2$ be even, let
+$U = \{x \in \{0, 1\}^d : \norm{x}_1 = d/2\}$, and for $i \in [d]$ let
+$S_i = \{x \in U : x_i = 1\}$, each of cost $1$ (the \emph{dictator} sets).
+Then $n = \abs{U} = \binom{d}{d/2} = \Theta(2^d / \sqrt{d})$,
+$\mathrm{OPT} = d/2 + 1$ and $\mathrm{LP} \le 2$. Hence the integrality gap
+of the set cover LP is at least $(d + 2)/4 \ge (\log_2 n + 2)/4$, which is
+$\Omega(\log n)$.
+\end{proposition}
+
+\begin{proof}
+If at most $d/2$ sets $S_i$, $i \in J$, are chosen, then at least $d/2$
+coordinates lie outside $J$, and a vector $x \in U$ whose $d/2$ ones all lie
+outside $J$ is not covered. Hence $\mathrm{OPT} \ge d/2 + 1$. \added{Conversely,
+any $d/2 + 1$ of the sets cover $U$, because every $x \in U$ has only $d/2$
+zeros, so $\mathrm{OPT} = d/2 + 1$.} For the LP, set $x_{S_i} = 2/d$ for
+every $i$. Each $x \in U$ lies in exactly $d/2$ of the sets, so its
+constraint holds with equality, and the LP value of this solution is
+$d \cdot 2/d = 2$. Thus $\mathrm{OPT}/\mathrm{LP} \ge (d/2 + 1)/2$, and
+$n \le 2^d$ gives $d \ge \log_2 n$.
+\end{proof}
+
+\begin{fact}\label{L02:fact:intgap-ln}
+A better construction gives an integrality gap of $(1 - o(1)) \ln n$ as
+$n \to \infty$. We state this without proof.
+\end{fact}
+
+\subsection{Max-\texorpdfstring{$k$}{k}-coverage: derandomizing by pipage rounding}
+
+We now return to max-$k$-coverage (\cref{ch:L01}): choose at most $k$ sets
+so as to cover as many elements as possible. Its LP relaxation has a
+variable $x_S$ for each set and a variable $z_e$ for each element:
+\begin{equation}\label{L02:eq:mclp}
+  \begin{aligned}
+    \max \quad & \sum_{e \in U} z_e \\
+    \text{s.t.} \quad & z_e \le \sum_{S \ni e} x_S, \quad z_e \le 1
+      && \text{for all } e \in U, \\
+    & \sum_S x_S \le k, \\
+    & x_S, z_e \ge 0 && \text{for all } S, e .
+  \end{aligned}
+\end{equation}
+Let $(x^*, z^*)$ be an optimal solution and
+$\mathrm{LP} = \sum_e z^*_e$ its value. \added{We may assume $x^*_S \le 1$
+for all $S$: replacing $x^*_S$ by $\min(x^*_S, 1)$ keeps every constraint,
+because $z_e \le 1$, and does not change the objective.}
+
+\begin{lemma}\label{L02:lem:mc-relax}
+$\mathrm{LP} \ge \mathrm{OPT}$.
+\end{lemma}
+
+\begin{proof}
+For an optimal choice of $k$ sets, set $x_S = 1$ for the chosen sets,
+$z_e = 1$ for the covered elements, and all other variables to $0$. This is
+a feasible solution of value $\mathrm{OPT}$.
+\end{proof}
+
+As an idealized rounding, pick each set $S$ independently with probability
+$x^*_S$. For $x \in [0, 1]^m$ define
+\[
+  f_e(x) \coloneqq 1 - \prod_{S \ni e} (1 - x_S)
+  \qquad\text{and}\qquad
+  f(x) \coloneqq \sum_{e \in U} f_e(x) .
+\]
+Then $f_e(x)$ is the probability that $e$ is covered, and $f(x)$ is the
+expected number of covered elements.
+
+\begin{lemma}\label{L02:lem:mc-expect}
+$f(x^*) \ge (1 - 1/e) \cdot \mathrm{LP}$.
+\end{lemma}
+
+\begin{proof}
+For every element $e$,
+\[
+  f_e(x^*) = 1 - \prod_{S \ni e} (1 - x^*_S)
+  \ge 1 - \exp\Bigl(-\sum_{S \ni e} x^*_S\Bigr)
+  \ge 1 - e^{-z^*_e}
+  \ge \Bigl(1 - \frac{1}{e}\Bigr) z^*_e ,
+\]
+using $1 - x \le e^{-x}$, the constraint $z^*_e \le \sum_{S \ni e} x^*_S$,
+and the concavity of $z \mapsto 1 - e^{-z}$, which lies above its chord
+from $(0, 0)$ to $(1, 1 - 1/e)$ on $[0, 1]$. Summing over $e$ proves the
+lemma.
+\end{proof}
+
+The idealized rounding, however, only guarantees that we pick
+\added{at most $k$ sets} in expectation, since the expected number of
+picked sets is $\sum_S x^*_S \le k$; the actual number may exceed $k$. On
+the other hand, if $x \in \{0, 1\}^m$ is integral with $\sum_S x_S = k$,
+then $x$ is a choice of $k$ sets, and $f(x)$ is exactly the number of
+elements they cover. So the idea is to move from $x^*$ through a sequence of
+points to an integral point, without ever decreasing $f$:
+\[
+  x^* \to x^{(1)} \to x^{(2)} \to \dots \to x^{\mathrm{int}},
+  \qquad
+  f(x^*) \le f(x^{(1)}) \le f(x^{(2)}) \le \dots \le f(x^{\mathrm{int}}) .
+\]
+Since $f(x^*) \ge (1 - 1/e) \mathrm{LP} \ge (1 - 1/e) \mathrm{OPT}$ by
+\cref{L02:lem:mc-expect,L02:lem:mc-relax}, the integral endpoint is a
+choice of $k$ sets covering at least $(1 - 1/e)\mathrm{OPT}$ elements.
+
+To set this up, assume $k \le m$ (otherwise all sets together are optimal),
+and raise some coordinates of $x^*$, keeping them at most $1$, until
+$\sum_S x^*_S = k$. This does not decrease $f$, since each $f_e$ is
+nondecreasing in every coordinate on $[0, 1]^m$.
+
+\begin{lemma}\label{L02:lem:pipage-convex}
+Let $x \in [0, 1]^m$, let $S_1 \ne S_2$ be two sets, and for real $\varepsilon$
+let $x_\varepsilon = x + \varepsilon(\mathbf{e}_{S_1} - \mathbf{e}_{S_2})$,
+where $\mathbf{e}_S$ denotes the standard basis vector of coordinate $S$.
+Then $g(\varepsilon) \coloneqq f(x_\varepsilon)$ is a convex function of
+$\varepsilon$ on the interval where $x_\varepsilon \in [0, 1]^m$.
+\end{lemma}
+
+\begin{proof}
+We have $g(\varepsilon) = \sum_e f_e(x_\varepsilon)$, and we split the sum
+by the position of $e$.
+\begin{itemize}
+  \item If $e \notin S_1 \cup S_2$, then $f_e(x_\varepsilon) = f_e(x)$ is
+    constant.
+  \item If $e \in S_1 \setminus S_2$, then
+    $f_e(x_\varepsilon) = 1 - \bigl[\prod_{S \ni e,\, S \ne S_1} (1 - x_S)\bigr]
+    (1 - x_{S_1} - \varepsilon)$ is an affine function of $\varepsilon$; so
+    is $f_e(x_\varepsilon)$ for $e \in S_2 \setminus S_1$.
+  \item If $e \in S_1 \cap S_2$, let
+    $P_e = \prod_{S \ni e,\, S \ne S_1, S_2} (1 - x_S)$. Then
+    \[
+      f_e(x_\varepsilon) = 1 - P_e (1 - x_{S_1} - \varepsilon)
+      (1 - x_{S_2} + \varepsilon) = c_0 + c_1 \varepsilon + c_2 \varepsilon^2
+    \]
+    with $c_2 = P_e \mathrel{\added{\ge}} 0$, a convex function of
+    $\varepsilon$.
+\end{itemize}
+A sum of convex functions is convex.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.4cm, y=1.4cm]
+  \draw[->] (-1.7, 0) -- (2.0, 0) node[right] {$\varepsilon$};
+  \draw[->] (0, -0.1) -- (0, 1.7) node[above] {$g$};
+  \draw[thick, domain=-1.2:1.5, samples=50] plot (\x, {0.4 + 0.15*\x + 0.35*\x*\x});
+  \draw[dashed] (-1.2, {0.4 - 0.18 + 0.504}) -- (1.5, {0.4 + 0.225 + 0.7875});
+  \foreach \x/\lab in {-1.2/{$-\varepsilon'$}, 1.5/{$\varepsilon_0$}} {
+    \draw (\x, 0.05) -- (\x, -0.05) node[below] {\lab};
+  }
+  \node[below left] at (0, 0) {$0$};
+  \fill (0, 0.4) circle (1.5pt);
+  \node[right] at (0.05, 0.3) {$g(0)$};
+\end{tikzpicture}
+\caption{A convex function $g$ on $[-\varepsilon', \varepsilon_0]$ lies
+below its chord (dashed), so $g(0)$ is at most the larger of
+$g(-\varepsilon')$ and $g(\varepsilon_0)$.}
+\label{L02:fig:convex}
+\end{figure}
+
+\begin{theorem}[Ageev--Sviridenko~{\cite{ageev2004pipage}}]\label{L02:thm:pipage}
+There is a deterministic polynomial-time algorithm that, for every instance
+of max-$k$-coverage, outputs at most $k$ sets covering at least
+$(1 - 1/e) \cdot \mathrm{OPT}$ elements.
+\end{theorem}
+
+\begin{proof}
+Start from $x = x^*$, with $x^* \in [0, 1]^m$ and $\sum_S x^*_S = k$ as
+arranged above. While $x$ is not integral, do the following. Since
+$\sum_S x_S = k$ is an integer, $x$ has at least two fractional coordinates,
+say $x_{S_1}$ and $x_{S_2}$; if only one coordinate were fractional, the sum
+would not be an integer. Move along the line $\mathbf{e}_{S_1} -
+\mathbf{e}_{S_2}$, as in \cref{L02:lem:pipage-convex}. Let
+$\varepsilon_0 = \min(1 - x_{S_1}, x_{S_2}) > 0$, the step at which
+$x_{S_1}$ reaches $1$ or $x_{S_2}$ reaches $0$, and
+$\varepsilon' = \min(x_{S_1}, 1 - x_{S_2}) > 0$, the step at which $x_{S_1}$
+reaches $0$ or $x_{S_2}$ reaches $1$. Since $0$ is a convex combination of
+$-\varepsilon'$ and $\varepsilon_0$, the convexity of $g$ gives
+\[
+  g(0) \le \max\bigl(g(-\varepsilon'), g(\varepsilon_0)\bigr)
+\]
+(\cref{L02:fig:convex}). Replace $x$ by whichever of
+$x_{-\varepsilon'}$ and $x_{\varepsilon_0}$ has the larger value of $f$.
+This keeps $x \in [0, 1]^m$ and $\sum_S x_S = k$, does not decrease $f$,
+and makes at least one more coordinate integral.
+
+After at most $m$ such steps, $x$ is an integral vector
+$x^{\mathrm{int}}$ with $\sum_S x^{\mathrm{int}}_S = k$, so it is a choice of
+$k$ sets covering $f(x^{\mathrm{int}}) \ge f(x^*) \ge (1 - 1/e)
+\mathrm{OPT}$ elements. Each step takes polynomial time, and so does solving
+the LP.
+\end{proof}

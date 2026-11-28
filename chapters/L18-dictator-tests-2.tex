@@ -1,0 +1,460 @@
+\section{UGC-Based Hardness from Dictator vs.\ Spread-Out Function Tests II}\label{ch:L18}
+\chaptersource{Lecture of October 11, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+This lecture completes the proof, begun in \cref{ch:L17}, that the Unique
+Games Conjecture implies optimal hardness of approximation for Max-Cut. We
+analyze the reduction of \cref{ch:L17}, which composes the two-query dictator
+test with a unique game. A nearly satisfiable unique game yields a graph with
+a large cut (completeness). Conversely, from any cut that passes the test
+noticeably more often than low-influence functions can, we decode an
+assignment that satisfies a fraction of the equations bounded below
+independently of the number of labels (soundness). The decoding averages the
+opinions of the neighbors of a vertex and uses low-degree influences.
+Together with the Majority Is Stablest theorem this gives the theorem of
+Khot, Kindler, Mossel and O'Donnell stated in \cref{ch:L16}. We end with
+Raghavendra's theorem, which builds such a dictator test from any integrality
+gap of a natural semidefinite program.
+
+\subsection{The reduction}
+
+We recall the setting of \cref{ch:L17}. For $f \colon \{-1, 1\}^n \to \R$
+with Fourier expansion $f = \sum_S \hat f(S) \chi_S$, $i \in [n]$ and
+$C > 0$, the $C$-degree influence of the $i$-th coordinate is
+$\operatorname{Inf}_i^C(f) = \sum_{S \ni i, \, \abs{S} \le C} \hat f(S)^2$.
+We use the following lemma, proved in \cref{ch:L16,ch:L17}.
+
+\begin{lemma}\label{L18:lem:few}
+Let $f \colon \{-1, 1\}^n \to [-1, 1]$, $C > 0$ and $\varepsilon > 0$. Then
+$\abs{\{ i \in [n] : \operatorname{Inf}_i^C(f) \ge \varepsilon \}} \le C / \varepsilon$.
+\end{lemma}
+
+Throughout, $\rho \in (-1, 0)$ is rational and $c = \frac12 - \frac12 \rho$.
+For $x, \mu \in \{-1, 1\}^p$, $x \cdot \mu$ is the coordinatewise product; in
+expectations, $x$ is uniform on $\{-1, 1\}^p$ and $\mu$ has independent
+coordinates, each equal to $-1$ with probability $\frac12 - \frac12 \rho$. For
+$h \colon \{-1, 1\}^p \to [-1, 1]$ let
+\[
+  \operatorname{acc}(h) \coloneqq
+  \E_{x, \mu} \Bigl[ \frac12 - \frac12 h(x) h(x \cdot \mu) \Bigr] .
+\]
+For Boolean-valued $h$ this is the probability that $h$ passes the two-query
+test, $\Pr[h(x) \ne h(x \cdot \mu)]$; for general $h$ it is the passing
+probability when $h$ is run as a randomized function (\cref{ch:L17}).
+Dictators pass with probability exactly $c$.
+
+The input is an instance $I$ of Max-2-Lin$(p)$ with variables indexed by
+$V$, viewed as a graph $G = (V, E)$ whose edge $\{v, w\}$ carries the equation
+$x_v + x_w = b_{vw} \pmod p$, with $b_{vw} = b_{wv}$. Labels $i$ for $v$ and
+$j$ for $w$ satisfy the edge if $i + j \equiv b_{vw}$. For an edge
+$\{v, w\}$, $\sigma_{v \to w}(i) = b_{vw} - i \pmod p$, and
+$\sigma_{v \to w}(x)_i = x_{\sigma_{v \to w}(i)}$ for $x \in \{-1, 1\}^p$; the
+label $\sigma_{v \to w}(i)$ of $w$ is the one that satisfies the edge together
+with the label $i$ of $v$, and $\sigma_{v \to w}$ is an involution. The
+graph $H$ has a copy $\{u\} \times \{-1, 1\}^p$ of the hypercube for each
+$u \in V$, and a cut of $H$ is a family
+$\{f_u \colon \{-1, 1\}^p \to \{-1, 1\}\}_{u \in V}$. Given a cut, the opinion
+of $w$ about $v$ is $g_v^w = f_w \circ \sigma_{v \to w}$. A
+\emph{random neighbor} $w$ of $v$ is the other endpoint of an edge chosen
+uniformly among the $\deg(v)$ edges at $v$. The edges of $H$ and their
+weights are given by the test:
+\begin{enumerate}
+  \item pick $v \in V$ with probability $\deg(v) / (2\abs{E})$;
+  \item pick independent random neighbors $w_1$ and $w_2$ of $v$;
+  \item pick $x$ and $\mu$, and check whether
+    $g_v^{w_1}(x) \ne g_v^{w_2}(x \cdot \mu)$.
+\end{enumerate}
+Each of $\{v, w_1\}$ and $\{v, w_2\}$ is then a uniformly random edge of $G$.
+The \emph{value} of a cut is the probability that the test passes, and
+$\mathrm{val}(H)$, the max-cut of $H$, is the largest value of a cut.
+
+\subsection{Completeness}
+
+\begin{lemma}[Completeness]\label{L18:lem:complete}
+Let $0 \le \lambda \le 1$, and suppose that $\mathrm{val}(I) \ge 1 - \lambda$.
+Then $H$ has a cut of value at least $c (1 - 2\lambda) \ge c - 2\lambda$.
+\end{lemma}
+
+Here $c$ is the completeness of the dictator test.
+
+\begin{proof}
+Let $A \colon V \to \mathbb{F}_p$ be an assignment that satisfies at least a
+$(1 - \lambda)$ fraction of the equations. We give a cut $\{f_u\}$ of $H$ and
+analyze its performance on the edge distribution of $H$: let
+$f_u = D_{A(u)}$, the dictator on the $A(u)$-th coordinate, for every
+$u \in V$.
+
+Each of $\{v, w_1\}$ and $\{v, w_2\}$ is a uniformly random edge of $G$, so
+each is violated by $A$ with probability at most $\lambda$. By the union
+bound, with probability at least $1 - 2\lambda$ over the choice of $v$ and of
+two random neighbors $w_1, w_2$, the assignment $A$ satisfies both
+$\{v, w_1\}$ and $\{v, w_2\}$. Condition on this event. If $A$ satisfies
+$\{v, w\}$, then $\sigma_{v \to w}(A(v)) = A(w)$, so for every $x$,
+\[
+  g_v^w(x) = D_{A(w)}(\sigma_{v \to w}(x)) = x_{\sigma_{v \to w}(A(w))}
+  = x_{A(v)} = f_v(x) .
+\]
+Hence $g_v^{w_1} = g_v^{w_2} = f_v$, and $f_v$ is a dictator. The pair
+$(x, \mu)$ is independent of $(v, w_1, w_2)$, so the dictator test on
+$v, w_1, w_2$ passes with probability $c$. In total the test passes with
+probability at least $c (1 - 2\lambda)$, which is the fraction of the edge
+weight of $H$ that the cut cuts. Finally $c(1 - 2\lambda) \ge c - 2\lambda$
+because $c \le 1$.
+\end{proof}
+
+\subsection{Soundness}
+
+We now show that a cut of $H$ of large value yields a good assignment for
+$I$. The key object is the average of the opinions about a vertex.
+
+\begin{definition}[Average opinion]\label{L18:def:avg}
+Given a cut $\{f_u\}_{u \in V}$ of $H$ and $v \in V$ with $\deg(v) \ge 1$, the
+\emph{average opinion about $v$} is
+\[
+  h_v \coloneqq \E_w \bigl[ g_v^w \bigr] \colon \{-1, 1\}^p \to [-1, 1] ,
+\]
+the expectation over a random neighbor $w$ of $v$.
+\end{definition}
+
+Note that $h_v$ takes values in the interval $[-1, 1]$ instead of
+$\{-1, 1\}$; this is why the soundness of the test is needed for
+$[-1, 1]$-valued functions.
+
+\begin{fact}[Averaging]\label{L18:fact:avg}
+Let \added{$s \ge 0$} and $\eta > 0$, and let $Z$ be a random variable with
+$\abs{Z} \le 1$ and $\E Z \ge s + \eta$. Then
+$\Pr[Z \ge s + \eta/2] \ge \eta/2$.
+\end{fact}
+
+\begin{proof}
+Let $t = s + \eta/2$. On the event $Z < t$ we have $Z \le t$, and $Z \le 1$
+always, so
+\[
+  s + \eta \le \E Z \le \Pr[Z < t] \cdot t + \Pr[Z \ge t] \cdot 1
+  \le t + \Pr[Z \ge t] ,
+\]
+where the last step uses \added{$t \ge 0$}. Hence
+$\Pr[Z \ge t] \ge s + \eta - t = \eta/2$.
+\end{proof}
+
+\begin{lemma}\label{L18:lem:fourier}
+Let $\{v, w\}$ be an edge of $G$, $f \colon \{-1, 1\}^p \to \R$, and
+$g = f \circ \sigma_{v \to w}$. Then
+$\hat g(S) = \hat f(\sigma_{v \to w}^{-1}(S))$ for every
+$S \subseteq \mathbb{F}_p$, where
+$\sigma_{v \to w}^{-1}(S) = \{ \sigma_{v \to w}^{-1}(i) : i \in S \}$.
+Consequently, for every $i \in \mathbb{F}_p$ and $C > 0$,
+$\operatorname{Inf}_i^C(g) = \operatorname{Inf}_{\sigma_{v \to w}(i)}^C(f)$.
+\end{lemma}
+
+\begin{proof}
+Write $\sigma = \sigma_{v \to w}$. For every $T$ and $x$,
+$\chi_T(\sigma(x)) = \prod_{k \in T} x_{\sigma(k)} = \chi_{\sigma(T)}(x)$.
+Hence $g = \sum_T \hat f(T) \chi_{\sigma(T)}$, and by the uniqueness of the
+Fourier expansion, $\hat g(\sigma(T)) = \hat f(T)$ for every $T$, that is,
+$\hat g(S) = \hat f(\sigma^{-1}(S))$. Since $\sigma$ is an involution,
+$\sigma^{-1} = \sigma$, and $S \mapsto \sigma(S)$ is a bijection that
+preserves sizes and maps the sets containing $i$ onto the sets containing
+$\sigma(i)$. Therefore
+\[
+  \operatorname{Inf}_i^C(g) = \sum_{S \ni i, \, \abs{S} \le C} \hat f(\sigma(S))^2
+  = \sum_{T \ni \sigma(i), \, \abs{T} \le C} \hat f(T)^2
+  = \operatorname{Inf}_{\sigma(i)}^C(f) . \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Soundness]\label{L18:lem:sound}
+Let $s \ge 0$, $\eta > 0$, $\tau > 0$ and $\delta > 0$, and suppose that every
+$h \colon \{-1, 1\}^p \to [-1, 1]$ with
+$\operatorname{Inf}_i^{1/\delta}(h) \le \tau$ for all $i \in \mathbb{F}_p$
+satisfies $\operatorname{acc}(h) \le s + \added{\eta/4}$. If some cut
+$\{f_u\}_{u \in V}$ of $H$ passes the test with probability at least
+$s + \eta$, then there is an assignment that satisfies at least a
+\[
+  \added{\frac{\eta \tau^3 \delta^2}{36}}
+\]
+fraction of the equations of $I$. This bound depends on $\eta$, $\tau$ and
+$\delta$, but not on $p$.
+\end{lemma}
+
+\begin{proof}
+Write $C = 1/\delta$. We first express the passing probability through the
+average opinions, then find many vertices whose average opinion has an
+influential coordinate, and finally decode an assignment from the
+influential coordinates.
+
+\paragraph{Step 1: average opinions.}
+For fixed $v, w_1, w_2, x, \mu$, the check passes exactly when
+$g_v^{w_1}(x) \ne g_v^{w_2}(x \cdot \mu)$, and the indicator of this event is
+$\frac12 - \frac12 g_v^{w_1}(x) g_v^{w_2}(x \cdot \mu)$. Since the cut passes
+with probability at least $s + \eta$,
+\begin{equation}\label{L18:eq:one}
+  s + \eta \le \E_{v, w_1, w_2} \E_{x, \mu} \Bigl[ \frac12 - \frac12
+    g_v^{w_1}(x) \, g_v^{w_2}(x \cdot \mu) \Bigr]
+  = \E_{v, x, \mu} \Bigl[ \frac12 - \frac12 \E_{w_1, w_2} \bigl[
+    g_v^{w_1}(x) \, g_v^{w_2}(x \cdot \mu) \bigr] \Bigr] .
+\end{equation}
+Given $v$, the neighbors $w_1$ and $w_2$ are independent and each is a random
+neighbor of $v$, so
+$\E_{w_1, w_2}[g_v^{w_1}(x) g_v^{w_2}(y)] = h_v(x) h_v(y)$ for all $x, y$.
+Therefore
+\begin{equation}\label{L18:eq:star}
+  s + \eta \le \E_{v} \bigl[ Z_v \bigr] , \qquad
+  Z_v \coloneqq \E_{x, \mu} \Bigl[ \frac12 - \frac12 h_v(x) h_v(x \cdot \mu) \Bigr]
+  = \operatorname{acc}(h_v) ,
+\end{equation}
+where $v$ is distributed as in step~1 of the test. The test thus only sees
+the average opinions.
+
+\paragraph{Step 2: good vertices.}
+Since $\abs{h_v} \le 1$, we have $0 \le Z_v \le 1$. Apply
+\cref{L18:fact:avg} to the random variable $Z_v$, where the randomness is
+over $v$: by~\eqref{L18:eq:star}, a random $v$ satisfies
+\[
+  s + \frac{\eta}{2} \le \operatorname{acc}(h_v)
+\]
+with probability at least $\eta/2$. Call such vertices $v$ \emph{good}.
+
+\paragraph{Step 3: an influential coordinate.}
+Let $v$ be good. Then $\operatorname{acc}(h_v) \ge s + \eta/2 > s + \eta/4$,
+so by the hypothesis, the soundness of the test for $[-1, 1]$-valued
+functions, $h_v$ has an influential coordinate: there is
+$i = i_v \in \mathbb{F}_p$ with $\operatorname{Inf}_i^C(h_v) > \tau$. The
+Fourier coefficients are linear in the function, so
+$\hat h_v(S) = \E_w[\hat g_v^w(S)]$, and
+\begin{align*}
+  \tau < \operatorname{Inf}_i^C(h_v)
+  &= \sum_{S \ni i, \, \abs{S} \le C} \bigl( \E_w \bigl[ \hat g_v^w(S) \bigr] \bigr)^2 \\
+  &\le \sum_{S \ni i, \, \abs{S} \le C} \E_w \bigl[ \hat g_v^w(S)^2 \bigr]
+  && \text{by the Cauchy--Schwarz inequality} \\
+  &= \E_w \bigl[ \operatorname{Inf}_i^C(g_v^w) \bigr]
+  = \E_w \bigl[ \operatorname{Inf}_{\sigma_{v \to w}(i)}^C(f_w) \bigr]
+  && \text{by \cref{L18:lem:fourier}.}
+\end{align*}
+
+\paragraph{Step 4: good neighbors.}
+The random variable $Y_w = \operatorname{Inf}_{\sigma_{v \to w}(i)}^C(f_w)$,
+over a random neighbor $w$ of $v$, satisfies $0 \le Y_w \le
+\sum_T \hat f_w(T)^2 = 1$ and $\E_w Y_w > \tau$. By \cref{L18:fact:avg}
+(with $s = 0$ and $\eta = \tau$), for at least a $\tau/2$ fraction of the
+edges $\{v, w\}$ at $v$,
+\[
+  \operatorname{Inf}_{\sigma_{v \to w}(i)}^C(f_w) \ge \frac{\tau}{2} .
+\]
+Call such $w$ \emph{good neighbors} of $v$. So a vertex $v$ drawn as in
+step~1 of the test is good with probability at least $\eta/2$, and then $h_v$
+has an influential coordinate $i_v$; and for an influential coordinate $i_v$
+of $h_v$, at least
+a $\tau/2$ fraction of the neighbors $w$ of $v$ have the influential
+coordinate $\sigma_{v \to w}(i_v)$ in $f_w$. The pair of labels
+$(i_v, \sigma_{v \to w}(i_v))$ satisfies the edge $\{v, w\}$ of $G$: it is a
+good assignment for this edge.
+
+\paragraph{Step 5: decoding.}
+For every $u \in V$ let
+\[
+  \operatorname{Cand}(u) = \bigl\{ i : \operatorname{Inf}_i^C(f_u) \ge
+  \added{\tau/2} \bigr\} \cup \bigl\{ i : \operatorname{Inf}_i^C(h_u) > \tau \bigr\} ,
+\]
+where the second set is empty if $\deg(u) = 0$, since then $h_u$ is not
+defined. By \cref{L18:lem:few}, applied to $f_u$ with $\varepsilon = \tau/2$ and to
+$h_u$ with $\varepsilon = \tau$, both of which take values in $[-1, 1]$,
+\[
+  \abs{\operatorname{Cand}(u)} \le \frac{C}{\tau/2} + \frac{C}{\tau}
+  = \added{\frac{3}{\tau \delta}} .
+\]
+Assign to every vertex $u$ an element $A(u)$ of $\operatorname{Cand}(u)$
+chosen uniformly at random, independently for different vertices (and the
+label $0$ if $\operatorname{Cand}(u)$ is empty). Let $v$ be drawn as in step~1
+of the test and let $w$ be a random neighbor of $v$; then $\{v, w\}$ is a
+uniformly random edge of $G$. With probability at least
+$\frac{\eta}{2} \cdot \frac{\tau}{2}$, the vertex $v$ is good and $w$ is a
+good neighbor of $v$. In that case $i_v \in \operatorname{Cand}(v)$ by
+Step~3, and $\sigma_{v \to w}(i_v) \in \operatorname{Cand}(w)$ by Step~4.
+Since $v \ne w$ and the choices are independent, the random choice agrees
+with this pair with probability
+\[
+  \Pr\bigl[ A(v) = i_v \text{ and } A(w) = \sigma_{v \to w}(i_v) \bigr]
+  \ge \Bigl( \added{\frac{\tau \delta}{3}} \Bigr)^2 ,
+\]
+and then $A$ satisfies $\{v, w\}$. Hence the expected fraction of the
+equations of $I$ that $A$ satisfies is at least
+\[
+  \frac{\eta}{2} \cdot \frac{\tau}{2} \cdot \added{\frac{\tau^2 \delta^2}{9}}
+  = \added{\frac{\eta \tau^3 \delta^2}{36}} ,
+\]
+and some assignment satisfies at least this fraction.
+\end{proof}
+
+\begin{remark}\label{L18:rem:lowdeg}
+The decoding returns a random influential coordinate, and this is a good
+assignment only if the number of influential coordinates is small. This is
+why the soundness of the test is stated for low-degree influences: by
+\cref{L18:lem:few}, a function with values in $[-1, 1]$ has at most
+$C/\varepsilon$ coordinates of $C$-degree influence at least $\varepsilon$,
+independently of $p$. With the plain influences, all $p$ coordinates of a
+parity function have influence $1$.
+\end{remark}
+
+\subsection{Hardness of Max-Cut}
+
+The soundness lemma needs the soundness of the two-query test for functions
+with values in $[-1, 1]$. It holds, by the Majority Is Stablest theorem of
+\cref{ch:L17} in its form for bounded functions.
+
+\begin{theorem}[Majority is stablest~{\cite{mossel2010noise,khot2007optimal}}]\label{L18:thm:mis}
+Let $\rho \in (-1, 0]$ and $\varepsilon > 0$. There exist $\tau > 0$ and
+$\delta > 0$ such that for every $n \ge 1$ and every
+$h \colon \{-1, 1\}^n \to [-1, 1]$ with
+$\operatorname{Inf}_i^{1/\delta}(h) \le \tau$ for all $i \in [n]$,
+\[
+  \E_{x, \mu} \Bigl[ \frac12 - \frac12 h(x) h(x \cdot \mu) \Bigr]
+  \le \frac{\arccos(\rho)}{\pi} + \varepsilon ,
+\]
+where $x$ is uniform on $\{-1, 1\}^n$ and $\mu$ is as in the two-query
+test.
+\end{theorem}
+
+We state this theorem without proof. Combining it with the completeness and
+soundness lemmas gives the hardness of Max-Cut. In words: choose the
+soundness $\lambda$ of the unique game below the bound of
+\cref{L18:lem:sound}, and then the number $p$ of labels large enough for the
+Unique Games Conjecture to apply.
+
+\begin{theorem}\label{L18:thm:maxcut}
+Assume the Unique Games Conjecture. Let $\rho \in (-1, 0)$ be rational, and
+let $c = \frac12 - \frac12 \rho$ and $s = \arccos(\rho)/\pi$. Then for every
+$\eta$ with $0 < \eta < (c - s)/2$, the $(c - \eta, s + \eta)$-Max-Cut
+problem is NP-hard.
+\end{theorem}
+
+\begin{proof}
+Here $s < c$ by \cref{ch:L17}. Let $\tau, \delta > 0$ be given by
+\cref{L18:thm:mis} with $\varepsilon = \eta/4$. \added{Let
+$\lambda = \min\{ \eta/2, \, \eta \tau^3 \delta^2 / 72 \}$; then
+$0 < \lambda < 1/2$, because $c - s \le \frac12$ (as $c \le 1$ and
+$s \ge \frac12$) gives $\eta < \frac14$.} By the Unique Games Conjecture
+(\cref{ch:L16}) there is $p_0$ such that the
+$(1 - \lambda, \lambda)$-Max-2-Lin$(p)$ problem is NP-hard for every prime
+$p \ge p_0$; fix such a prime $p$. Given an instance $I$ of Max-2-Lin$(p)$,
+construct the graph $H$ of \cref{ch:L17}; since $p$ is fixed and $\rho$ is
+rational, this takes polynomial time.
+
+If $\mathrm{val}(I) \ge 1 - \lambda$, then by \cref{L18:lem:complete},
+$\mathrm{val}(H) \ge c - 2\lambda \ge c - \eta$.
+
+If $\mathrm{val}(I) \le \lambda$, then
+$\mathrm{val}(I) < \eta \tau^3 \delta^2 / 36$. By \cref{L18:thm:mis}, the
+hypothesis of \cref{L18:lem:sound} holds with $s = \arccos(\rho)/\pi \ge 0$,
+so no cut of $H$ passes the test with probability at least $s + \eta$;
+otherwise the lemma would give an assignment satisfying more than a
+$\lambda$ fraction of the equations. Hence $\mathrm{val}(H) < s + \eta$.
+
+Composing a polynomial-time reduction from 3SAT to
+$(1 - \lambda, \lambda)$-Max-2-Lin$(p)$ with the map $I \mapsto H$ therefore
+shows that $(c - \eta, s + \eta)$-Max-Cut is NP-hard.
+\end{proof}
+
+\begin{corollary}[Khot, Kindler, Mossel and O'Donnell~{\cite{khot2007optimal}}]\label{L18:cor:kkmo}
+\added{Assume the Unique Games Conjecture, and let $\varepsilon > 0$. There
+are numbers $0 \le s' < c' \le 1$ with $s' < (\alpha_{\mathrm{GW}} + \varepsilon) c'$
+such that $(c', s')$-Max-Cut is NP-hard. Consequently, unless
+$\mathrm{P} = \mathrm{NP}$, no polynomial-time algorithm finds, in every
+weighted graph, a cut of value at least $\alpha_{\mathrm{GW}} + \varepsilon$
+times the maximum.}
+\end{corollary}
+
+\begin{proof}
+\added{The function
+$r(\rho) = \bigl( \arccos(\rho)/\pi \bigr) / \bigl( \frac12 - \frac12 \rho \bigr)$
+is continuous on $(-1, 0)$ and $r(\rho_*) = \alpha_{\mathrm{GW}}$
+(\cref{ch:L16}), so there is a rational $\rho \in (-1, 0)$ with
+$r(\rho) < \alpha_{\mathrm{GW}} + \varepsilon/2$. With $c$ and $s$ as in
+\cref{L18:thm:maxcut}, $(s + \eta)/(c - \eta) \to s/c = r(\rho)$ as
+$\eta \to 0$, so some $\eta \in (0, (c - s)/2)$ gives
+$s + \eta < (\alpha_{\mathrm{GW}} + \varepsilon)(c - \eta)$. With
+$c' = c - \eta$ and $s' = s + \eta$ we have $0 \le s' < c' \le 1$, and
+$(c', s')$-Max-Cut is NP-hard by \cref{L18:thm:maxcut}. An
+algorithm as in the second statement would decide the $(c', s')$ problem: on
+an instance of value at least $c'$ it finds a cut of value at least
+$(\alpha_{\mathrm{GW}} + \varepsilon) c' > s'$, while on an instance of value
+at most $s'$ every cut has value at most $s'$.}
+\end{proof}
+
+\subsection{Beyond Max-Cut}
+
+The proof used only two properties of the Max-Cut problem:
+\begin{enumerate}
+  \item a dictator test whose checks are Max-Cut constraints, with
+    completeness $c$;
+  \item the soundness of this test for functions with small low-degree
+    influences and with values in $[-1, 1]$.
+\end{enumerate}
+\added{For a family $\mathcal{F}$ of predicates of arity $q$ and a
+$q$-query test, the same construction picks $q$ independent random neighbors
+$w_1, \dots, w_q$ of $v$ and queries the opinion $g_v^{w_j}$ at the $j$-th
+query point. Given $v$ and the query points, the answers are independent
+random signs with means $h_v(x^1), \dots, h_v(x^q)$, so the test sees exactly
+the average opinion $h_v$ run as a randomized function, as in
+\eqref{L18:eq:star}. The completeness and soundness proofs then go through
+with $2\lambda$ replaced by $q\lambda$, and they prove the reduction theorem
+of \cref{ch:L17} in general.} The remaining question is where good dictator
+tests come from.
+
+Recall that a \emph{predicate} is a function
+$P \colon \{-1, 1\}^q \to \{0, 1\}$. For example, the 3SAT predicate is
+$P(z_1, z_2, z_3) = z_1 \vee z_2 \vee z_3$, where $-1$ stands for true, so
+that $P(z) = 0$ exactly when $z = (1, 1, 1)$. Max-3SAT
+is Max-$\mathcal{F}$ for the family $\mathcal{F}$ of the eight predicates
+obtained from $P$ by negating some of its inputs. There is a natural
+generalization of the Goemans--Williamson semidefinite program
+(\cref{ch:L04}) to Max-$\mathcal{F}$ problems.
+
+\begin{definition}\label{L18:def:basicsdp}
+\added{Let $\Phi$ be an instance of Max-$\mathcal{F}$ with variables $U$. The
+\emph{basic semidefinite program} of $\Phi$ asks for vectors $v_\emptyset$ and
+$v_u$, $u \in U$, in some $\R^N$, with $\norm{v_\emptyset}_2 = 1$, and for
+every constraint $\gamma = (P, (u_1, \dots, u_q))$ a probability distribution
+$\lambda_\gamma$ on $\{-1, 1\}^q$, such that for all $\gamma$ and all
+$j, k \in [q]$,
+\[
+  \E_{z \sim \lambda_\gamma}[z_j] = \ip{v_\emptyset}{v_{u_j}} , \qquad
+  \E_{z \sim \lambda_\gamma}[z_j z_k] = \ip{v_{u_j}}{v_{u_k}} .
+\]
+Its value $\mathrm{SDP}(\Phi)$ is the supremum, over such solutions, of
+$\E_\gamma \Pr_{z \sim \lambda_\gamma}[P_\gamma(z) = 1]$, where $\gamma$ is a
+random constraint of $\Phi$ and $P_\gamma$ its predicate.}
+\end{definition}
+
+\added{Taking $j = k$ shows that $v_u$ is a unit vector for every variable
+$u$ that occurs in a constraint. Every
+assignment $a$ gives a solution, with $v_u = a(u) v_\emptyset$
+and $\lambda_\gamma$ the point mass at $(a(u_1), \dots, a(u_q))$, so
+$\mathrm{SDP}(\Phi) \ge \mathrm{val}(\Phi)$. For Max-Cut,
+$\Pr_{z \sim \lambda_\gamma}[z_1 \ne z_2] = \frac12 - \frac12 \ip{v_{u_1}}{v_{u_2}}$,
+and conversely, unit vectors $v_u$ together with a unit vector $v_\emptyset$
+orthogonal to all of them admit distributions $\lambda_\gamma$ (uniform $z_1$,
+and $z_2 = z_1$ with probability $\frac12 + \frac12 \ip{v_{u_1}}{v_{u_2}}$);
+so the program has the value of the Goemans--Williamson relaxation.} An
+instance $\Phi$ with $\mathrm{SDP}(\Phi) \ge c$ and
+$\mathrm{val}(\Phi) \le s$ is a \emph{$(c, s)$-integrality gap}.
+
+\begin{theorem}[Raghavendra~{\cite{raghavendra2008optimal}}]\label{L18:thm:rag}
+Let $\mathcal{F}$ be a finite family of predicates of arity $q$, and suppose
+that there is a $(c, s)$-integrality gap for the basic semidefinite program
+of Max-$\mathcal{F}$. Then for every $\eta > 0$ there exist $\tau > 0$ and
+$\delta > 0$ such that for every $n \ge 1$ there is a $q$-query dictator test
+on $\{-1, 1\}^n$, all of whose predicates lie in $\mathcal{F}$, with
+completeness $c - \eta$ and soundness $s + \eta$: every dictator passes with
+probability at least $c - \eta$, and every
+$h \colon \{-1, 1\}^n \to [-1, 1]$ with
+$\operatorname{Inf}_i^{1/\delta}(h) \le \tau$ for all $i \in [n]$ passes with
+probability at most $s + \eta$.
+\end{theorem}
+
+We state this theorem without proof. \added{Combined with the reduction
+theorem of \cref{ch:L17}, applied with completeness $c - \eta/2$ and
+soundness $s + \eta/2$ and with the tests given for $\eta/2$, it shows that,
+assuming the Unique Games Conjecture, the $(c - \eta, s + \eta)$-Max-$\mathcal{F}$
+problem is NP-hard for every $\eta$ with $0 < \eta < (c - s)/2$.} Thus every
+integrality gap of this semidefinite program becomes a hardness result, and
+for Max-Cut the Feige--Schechtman gap gives back \cref{L18:cor:kkmo}.

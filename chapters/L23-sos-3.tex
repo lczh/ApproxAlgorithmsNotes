@@ -1,0 +1,132 @@
+\section{Strengthening Convex Relaxations: SDP Hierarchies III}\label{ch:L23}
+\chaptersource{Lecture of October 22, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+This lecture completes the proof, begun in \cref{ch:L22}, that the
+degree-$(2t+2)$ sum-of-squares relaxation of Knapsack has integrality gap at
+most $1 + 1/(t-1)$. We split the pseudo-expectation of the objective
+according to which large items are chosen. In each part, the large items
+contribute exactly their value, and the conditioned values of the remaining
+items form a feasible solution of the linear relaxation of a smaller
+Knapsack instance. The bound $\mathrm{LP} \le \mathrm{OPT} + \max_i v_i$ of
+\cref{ch:L21} compares that solution with an integral one, and averaging over
+the parts gives the theorem. With it, the optimal value of Knapsack can be
+approximated within a factor $1 + \varepsilon$ in time
+$n^{O(1/\varepsilon)}$.
+
+\subsection{The setting}
+
+We complete the proof of the following theorem of \cref{ch:L22}.
+
+\begin{theorem*}[{\cref{ch:L22}}]
+Let $t \ge 2$, and fix a Knapsack instance with sizes $c_i > 0$, values
+$v_i \ge 0$ and capacity $C$, where $c_i \le C$ for every $i \in [n]$. For
+every pseudo-distribution $D$ on $\{0,1\}^n$ of degree at least $2t + 2$ that
+satisfies the knapsack constraint $C - \sum_i c_i x_i \ge 0$,
+\[
+  \pE_D \sum_{i=1}^n v_i x_i
+  \le \Bigl( 1 + \frac{1}{t-1} \Bigr) \mathrm{OPT} .
+\]
+\end{theorem*}
+
+For $I \subseteq [n]$ and $C' \ge 0$, let
+$\mathrm{OPT}(C', I)$ be the largest value $v(J) = \sum_{i \in J} v_i$ of a
+set $J \subseteq I$ with $c(J) = \sum_{i \in J} c_i \le C'$, and let
+$\mathrm{LP}(C', I)$ be the optimal value of the linear relaxation of this
+instance, as in \cref{ch:L21}. Then $\mathrm{OPT} = \mathrm{OPT}(C, [n])$.
+
+As in \cref{ch:L22}, we may assume that $D$ has degree exactly $2t + 2$ and
+that $\mathrm{OPT} > 0$. The set of large items is
+$S = \{ i : v_i \ge \mathrm{OPT}/(t-1) \}$, so every item $i \notin S$ has
+$v_i < \mathrm{OPT}/(t-1)$. For $U \subseteq S$, $f_{S,U}$ is the indicator
+that the large items chosen are exactly those in $U$, and
+$\mathrm{Red}(f_{S,U})$ is obtained from it by deleting the monomials with at
+least $t$ large items. We write
+\[
+  w_U \coloneqq \pE_D\, \mathrm{Red}(f_{S,U}) ,
+  \qquad
+  y_i^U \coloneqq \frac{\pE_D\, x_i\, \mathrm{Red}(f_{S,U})}{w_U}
+  \quad \text{when } w_U > 0 .
+\]
+We use the following facts, proved in \cref{ch:L22}, and the last one,
+proved in \cref{ch:L21}.
+\begin{enumerate}
+\item For every $i \in [n]$,
+  $\sum_{U \subseteq S} \mathrm{Red}(f_{S,U})\, x_i = x_i$.
+\item $w_U \ge 0$ for every $U \subseteq S$, and $\sum_{U \subseteq S} w_U = 1$.
+\item For every $U \subseteq S$ and $i \in S$,
+  $\pE_D\, x_i\, \mathrm{Red}(f_{S,U})$ equals $w_U$ if $i \in U$
+  and $0$ otherwise.
+\item If $w_U = 0$, then $\pE_D\, x_i\, \mathrm{Red}(f_{S,U}) = 0$
+  for every $i \in [n]$.
+\item If $w_U > 0$, then $0 \le y_i^U \le 1$ for every $i$, and
+  $\sum_{i \notin S} c_i\, y_i^U \le C - c(U)$.
+\item For all sizes $c_i > 0$, values $v_i \ge 0$, every $C' \ge 0$ and every
+  $I \subseteq [n]$, $\mathrm{LP}(C', I) \le \mathrm{OPT}(C', I)
+  + \max_{i \in I} v_i$; this does not require $c_i \le C'$.
+\end{enumerate}
+
+\subsection{Completing the knapsack analysis}
+
+\begin{proof}[Proof of the theorem]
+By fact (1) and linearity,
+\[
+  \pE \sum_{i} v_i x_i
+  = \pE \sum_{U \subseteq S} \mathrm{Red}(f_{S,U}) \sum_i v_i x_i
+  = \sum_{U \subseteq S} \Bigl[ \sum_{i \in S} v_i\,
+      \pE\, \mathrm{Red}(f_{S,U})\, x_i
+    + \sum_{i \notin S} v_i\, \pE\, \mathrm{Red}(f_{S,U})\, x_i
+    \Bigr] .
+\]
+By fact (4), the terms with $w_U = 0$ vanish. For $w_U > 0$, fact (3) gives
+$\sum_{i \in S} v_i\, \pE\, \mathrm{Red}(f_{S,U})\, x_i
+= v(U)\, w_U$, and the definition of $y^U$ gives
+$\sum_{i \notin S} v_i\, \pE\, \mathrm{Red}(f_{S,U})\, x_i
+= w_U \sum_{i \notin S} v_i\, y_i^U$. Hence
+\begin{equation}\label{L23:eq:decomp}
+  \pE \sum_{i} v_i x_i
+  = \sum_{U \subseteq S :\, w_U > 0} w_U
+    \Bigl( v(U) + \sum_{i \notin S} v_i\, y_i^U \Bigr) .
+\end{equation}
+
+Fix $U \subseteq S$ with $w_U > 0$. \added{By fact (5),
+$0 \le \sum_{i \notin S} c_i\, y_i^U \le C - c(U)$, so $c(U) \le C$.} Also by
+fact (5), the vector $(y_i^U)_{i \notin S}$ is a feasible solution of the
+linear relaxation for the items outside $S$ with capacity $C - c(U)$. By fact
+(6), and since every item outside $S$ has value less than
+$\mathrm{OPT}/(t-1)$,
+\[
+  \sum_{i \notin S} v_i\, y_i^U
+  \le \mathrm{LP}\bigl(C - c(U), [n] \setminus S\bigr)
+  \le \mathrm{OPT}\bigl(C - c(U), [n] \setminus S\bigr)
+    + \frac{\mathrm{OPT}}{t-1}
+\]
+(if $S = [n]$, the left-hand side is $0$). The set $U$ together with an
+optimal solution of the instance on $[n] \setminus S$ with capacity
+$C - c(U)$ has total size at most $C$, so it is feasible, and
+\[
+  v(U) + \mathrm{OPT}\bigl(C - c(U), [n] \setminus S\bigr) \le \mathrm{OPT} .
+\]
+Hence every term of \eqref{L23:eq:decomp} with $w_U > 0$ satisfies
+\[
+  v(U) + \sum_{i \notin S} v_i\, y_i^U
+  \le \max_{U' \subseteq S :\, \added{w_{U'} > 0}}
+    \Bigl( v(U') + \mathrm{OPT}\bigl(C - c(U'), [n] \setminus S\bigr) \Bigr)
+    + \frac{\mathrm{OPT}}{t-1}
+  \le \Bigl( 1 + \frac{1}{t-1} \Bigr) \mathrm{OPT} .
+\]
+Since the weights $w_U$ are nonnegative and sum to $1$ by fact (2),
+\eqref{L23:eq:decomp} gives
+\[
+  \pE \sum_{i} v_i x_i
+  \le \Bigl( 1 + \frac{1}{t-1} \Bigr) \mathrm{OPT}
+    \sum_{U \subseteq S} w_U
+  = \Bigl( 1 + \frac{1}{t-1} \Bigr) \mathrm{OPT} . \qedhere
+\]
+\end{proof}
+
+As shown in \cref{ch:L22}, choosing $t = 1 + \lceil 1/\varepsilon \rceil$
+turns the theorem into a semidefinite program of size $n^{O(1/\varepsilon)}$
+whose value lies between $\mathrm{OPT}$ and $(1 + \varepsilon)\mathrm{OPT}$.
+This is the second proof, announced in \cref{ch:L21}, that the value of
+Knapsack can be approximated within any factor $1 + \varepsilon$ in time
+$n^{O(1/\varepsilon)}$.

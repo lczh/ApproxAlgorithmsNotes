@@ -1,0 +1,846 @@
+\section{Max-Cut and Eigenvalues of Graphs}\label{ch:L09}
+\chaptersource{Lecture of September 20, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+The Goemans--Williamson algorithm of \cref{ch:L04} approximates Max-Cut by
+rounding a semidefinite program, while linear programs do no better than the
+trivial ratio $1/2$. Just as \cref{ch:L08} related the sparsest cut to the
+second-smallest eigenvalue of the Laplacian, this lecture relates the max-cut
+to the largest eigenvalue $\lambda_n$, through the bipartiteness gap
+$\beta(G)$.
+The main result is Trevisan's inequality
+$\frac12 \beta_n \le \beta(G) \le \sqrt{2 \beta_n}$ with
+$\beta_n = 2 - \lambda_n / d$, an analog of Cheeger's inequality proved by a
+rounding with two thresholds. Applied recursively, it yields an algorithm that
+needs only eigenvectors and cuts a $1 - 4\sqrt{\varepsilon}$ fraction of the
+edges whenever the max-cut is $1 - \varepsilon$, which qualitatively matches
+the Goemans--Williamson guarantee. Combined with a greedy cut, this algorithm
+has approximation ratio at least $32/63$, so a spectral method also beats
+$1/2$.
+
+\subsection{Max-cut and the largest eigenvalue of the Laplacian}
+
+Throughout this lecture, $G = (V, E)$ is an undirected graph without loops or
+parallel edges, with $V = [n]$ and $m = |E| \ge 1$ edges. For
+$S \subseteq V$ we write $\bar S = V \setminus S$, $E(S, \bar S)$ for the set
+of edges with exactly one endpoint in $S$, and $E(S)$ for the set of edges
+with both endpoints in $S$. For disjoint $A, B \subseteq V$, $E(A, B)$ is the
+set of edges with one endpoint in $A$ and the other in $B$. As in
+\cref{ch:L04}, the max-cut of $G$ is
+\[
+  \operatorname{maxcut}(G) = \max_{S \subseteq V} \frac{|E(S, \bar S)|}{m} ,
+\]
+and we write $\operatorname{cut}(S) = |E(S, \bar S)| / m$ for the value of
+the cut $(S, \bar S)$.
+
+The Goemans--Williamson algorithm~\cite{goemans1995improved} of \cref{ch:L04}
+takes a graph $G$ and outputs a random set $S \subseteq V$ with the following
+two guarantees: if $\operatorname{maxcut}(G) \ge 1 - \varepsilon$, then
+$\E[\operatorname{cut}(S)] \ge 1 - O(\sqrt{\varepsilon})$; and in every case
+$\E[\operatorname{cut}(S)] \ge \alpha_{\mathrm{GW}} \operatorname{maxcut}(G)$,
+where $\alpha_{\mathrm{GW}} \approx 0.878$. It is based on semidefinite
+programming, and \cref{ch:L04} also explains why linear programs cannot
+approximate Max-Cut better than $1/2$. In \cref{ch:L08}, spectral methods
+related the sparsest cut to the second-smallest eigenvalue $\lambda_2$ of the
+Laplacian. Here we relate Max-Cut to the largest eigenvalue of the Laplacian.
+To keep the exposition simple, until the generalization to irregular graphs
+we assume that $G$ is $d$-regular with $d \ge 1$, so that $m = nd/2$.
+
+Recall that the Laplacian of $G$ is $L_G = D_G - A_G$, which for a
+$d$-regular graph is $d I - A_G$, and that
+\begin{equation}\label{L09:eq:quad}
+  x^{\top} L_G x = \sum_{\{i, j\} \in E} (x_i - x_j)^2
+  \qquad \text{for every } x \in \R^n .
+\end{equation}
+Let $x \in \{\pm 1\}^n$ indicate a set $S$, that is, $x_i = 1$ if and only if
+$i \in S$. Then $(x_i - x_j)^2$ is $4$ for an edge of $E(S, \bar S)$ and $0$
+for every other edge, so $x^{\top} L_G x = 4 |E(S, \bar S)|$. Since
+$\norm{x}_2^2 = n$ and $m = nd/2$, it follows that
+\begin{equation}\label{L09:eq:maxcut-quad}
+  \operatorname{maxcut}(G)
+  = \max_{x \in \{\pm 1\}^n} \frac{x^{\top} L_G x}{2nd}
+  = \max_{x \in \{\pm 1\}^n} \frac{1}{2d} \cdot \frac{x^{\top} L_G x}{\norm{x}_2^2} .
+\end{equation}
+
+\begin{definition}\label{L09:def:lambda-n}
+For a graph $G$ on $n$ vertices, let
+\[
+  \lambda_n \coloneqq \max_{x \in \R^n,\ x \ne 0}
+  \frac{x^{\top} L_G x}{\norm{x}_2^2} .
+\]
+By the spectral theorem, $\lambda_n$ is the largest eigenvalue of $L_G$, and
+the maximum is attained exactly at its eigenvectors.
+\end{definition}
+
+Up to the factor $1/(2d)$, the quantity $\lambda_n$ differs from the right side
+of~\eqref{L09:eq:maxcut-quad} only in dropping the Boolean constraint
+$x \in \{\pm 1\}^n$. In particular,
+$\operatorname{maxcut}(G) \le \lambda_n / (2d)$. As with $\lambda_2$ and the
+sparsest cut, we would like a converse: if $\lambda_n$ is large, then the
+max-cut is large.
+
+There is a subtlety. Unlike $\lambda_2$, the eigenvalue $\lambda_n$ is not
+robust: it can be determined by a very small part of the graph and ignore all
+the rest. We first bound $\lambda_n$.
+
+\begin{proposition}\label{L09:prop:lambda-le}
+If $G$ is $d$-regular, then $\lambda_n \le 2d$.
+\end{proposition}
+
+\begin{proof}
+Let $\ell_i$ denote the $i$-th row of $L_G$. We have
+$\lambda_n \le \max_{i} \norm{\ell_i}_1$. \added{Indeed, let $x \ne 0$
+satisfy $L_G x = \lambda_n x$, and choose $i$ with
+$\abs{x_i} = \norm{x}_\infty > 0$. Then
+$\abs{\lambda_n} \abs{x_i} = \abs{\sum_j (L_G)_{ij} x_j}
+\le \sum_j \abs{(L_G)_{ij}} \abs{x_j} \le \norm{\ell_i}_1 \abs{x_i}$.}
+The row $\ell_i$ has the diagonal entry $d$ and $d$ entries equal to $-1$, so
+$\norm{\ell_i}_1 = 2d$.
+\end{proof}
+
+\begin{proposition}\label{L09:prop:bip-component}
+If $G$ is $d$-regular and has a connected component that is bipartite, then
+$\lambda_n = 2d$.
+\end{proposition}
+
+\begin{proof}
+Let $S \subseteq V$ be the vertex set of a bipartite connected component, and
+let $S = L \cup R$ be its bipartition into a left vertex set $L$ and a right
+vertex set $R$. Define $x \in \R^n$ by $x_i = 1$ for $i \in L$, $x_i = -1$ for
+$i \in R$, and $x_i = 0$ for $i \notin S$. An edge with no endpoint in $S$
+contributes $0$ to~\eqref{L09:eq:quad}, and no edge joins $S$ to $\bar S$
+because $S$ is a connected component. Every edge of $E(S)$ joins $L$ to $R$
+and contributes $(\pm 2)^2 = 4$. Finally, all $d$ neighbors of a vertex of $S$
+lie in $S$, so $|E(S)| = d |S| / 2$. Hence
+\[
+  x^{\top} L_G x = \sum_{\{i, j\} \in E(S)} (x_i - x_j)^2
+  = 4 \cdot \frac{d |S|}{2} = 2d |S| ,
+  \qquad
+  \frac{x^{\top} L_G x}{\norm{x}_2^2} = \frac{2d |S|}{|S|} = 2d .
+\]
+Thus $\lambda_n \ge 2d$, and \cref{L09:prop:lambda-le} gives equality.
+\end{proof}
+
+So $\lambda_n$ is governed entirely by a bipartite component, however small,
+and more generally it can be influenced by small, almost bipartite parts of
+the graph. We therefore cannot hope to relate $\operatorname{maxcut}(G)$
+directly to $\lambda_n$. We can still hope to prove a robust converse of
+\cref{L09:prop:bip-component}. If $\lambda_n \ge 2d(1 - \varepsilon)$, then
+there should be a set $S$ of vertices whose induced subgraph is almost
+bipartite and almost disconnected from the rest of the graph. That is,
+$S$ should split into $L$ and $R$ so that all but an $O(\sqrt{\varepsilon})$
+fraction of the edges incident to $S$ join $L$ to $R$. The next definition
+makes this precise.
+
+\subsection{The bipartiteness gap and Trevisan's inequality}
+
+\begin{definition}\label{L09:def:beta}
+Let $G$ be $d$-regular with $d \ge 1$. For disjoint sets $L, R \subseteq V$
+with $S = L \cup R \ne \emptyset$, let
+\[
+  \beta(L, R) \coloneqq
+  \frac{2 |E(L)| + 2 |E(R)| + |E(S, \bar S)|}{d \, |S|} .
+\]
+The \emph{bipartiteness gap} of $G$ is
+$\beta(G) \coloneqq \min \beta(L, R)$, the minimum over all such pairs.
+\end{definition}
+
+A pair $(L, R)$ corresponds to the vector $y \in \{\pm 1, 0\}^n$ with
+$y_i = 1$ on $L$, $y_i = -1$ on $R$, and $y_i = 0$ on $\bar S$, and $y \ne 0$
+because $S \ne \emptyset$. For an edge $\{i, j\}$, the value $|y_i + y_j|$ is
+$2$ on $E(L)$ and on $E(R)$, is $1$ on $E(S, \bar S)$, and is $0$ on
+$E(L, R)$ and on $E(\bar S)$. Since $\sum_i |y_i| = |S|$,
+\begin{equation}\label{L09:eq:beta-vec}
+  \beta(G) = \min_{y \in \{\pm 1, 0\}^n,\ y \ne 0}
+  \frac{\sum_{\{i, j\} \in E} |y_i + y_j|}{d \sum_{i} |y_i|} .
+\end{equation}
+The denominator $d |S|$ counts the endpoints in $S$ of edges, an edge of
+$E(L)$ or $E(R)$ has two endpoints in $S$, and an edge of $E(S, \bar S)$ has
+one. So $\beta(L, R)$ is the fraction of the edges incident to $S$ that are
+not cut by $(L, R)$, where each edge is counted once for each of its
+endpoints in $S$; see \cref{L09:fig:beta}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[v/.style={circle, fill, inner sep=1.3pt}]
+  \draw (0,0) ellipse (4.5 and 2);
+  \draw (0.5,-1.988) -- (0.5,1.988);
+  \draw (-4.5,0) -- (0.5,0);
+  \node at (-3.85,0.4) {$L$};
+  \node at (-3.85,-0.4) {$R$};
+  \node at (-2,-2.35) {$S = L \cup R$};
+  \node at (2.5,-2.35) {$\bar S$};
+  \node[v] (a1) at (-3.2,0.8) {}; \node[v] (a2) at (-2.0,0.8) {};
+  \draw[thick] (a1) -- node[above] {$E(L)$} (a2);
+  \node[v] (b1) at (-3.2,-0.8) {}; \node[v] (b2) at (-2.0,-0.8) {};
+  \draw[thick] (b1) -- node[below] {$E(R)$} (b2);
+  \node[v] (c1) at (-0.9,0.9) {}; \node[v] (c2) at (-0.9,-0.9) {};
+  \draw[thick, dashed] (c1) -- (c2);
+  \node[above] at (c1) {$E(L, R)$};
+  \node[v] (d1) at (-0.1,-1.1) {}; \node[v] (d2) at (1.6,-1.1) {};
+  \draw[thick] (d1) -- (d2);
+  \node[below] at (d2) {$E(S, \bar S)$};
+  \node[v] (e1) at (-0.1,0.5) {}; \node[v] (e2) at (1.6,0.5) {};
+  \draw[thick] (e1) -- (e2);
+\end{tikzpicture}
+\caption{The quantities in the bipartiteness gap $\beta(L, R)$. Edges of
+$E(L)$ and of $E(R)$ count twice in the numerator, edges of $E(S, \bar S)$
+(here one from $L$ and one from $R$) count once, and the dashed edges of
+$E(L, R)$, which the pair $(L, R)$ cuts, do not count.}
+\label{L09:fig:beta}
+\end{figure}
+
+If $G$ has a bipartite connected component with sides $L$ and $R$, then
+$E(L) = E(R) = E(S, \bar S) = \emptyset$, so $\beta(G) = 0$; and
+$\beta(G) \ge 0$ always. Given \cref{L09:prop:bip-component}, we may hope to
+relate $\beta(G)$ to $\lambda_n$, after the following normalization.
+
+\begin{definition}\label{L09:def:beta-n}
+For a $d$-regular graph $G$ with $d \ge 1$, let
+$\beta_n \coloneqq 2 - \lambda_n / d$.
+\end{definition}
+
+By \cref{L09:prop:lambda-le}, $\beta_n \ge 0$, and $\beta_n = 0$ when $G$
+has a bipartite connected component. The proof of the main theorem rounds a
+random vector and then needs a fixed outcome that is at least as good as the
+average; the following averaging fact provides it.
+
+\begin{lemma}\label{L09:lem:avg}
+Let $u_1, \dots, u_k \ge 0$, $\added{v_1, \dots, v_k > 0}$ and
+$w_1, \dots, w_k \ge 0$ be real numbers with $\sum_i w_i = 1$. Then
+\[
+  \min_{i} \frac{u_i}{v_i} \le \frac{\sum_i w_i u_i}{\sum_i w_i v_i} .
+\]
+\end{lemma}
+
+\begin{proof}
+Let $a$ denote the right side; its denominator is positive, since some
+$w_i > 0$ and every $v_i > 0$. Suppose, for a contradiction, that
+$u_i > a v_i$ for every $i$. Multiplying by $w_i \ge 0$ and summing, with
+strict inequality for an index with $w_i > 0$, gives
+$\sum_i w_i u_i > a \sum_i w_i v_i$, that is,
+$\frac{\sum_i w_i u_i}{\sum_i w_i v_i} > a$, a contradiction.
+\end{proof}
+
+Both the proof of the main theorem below and the algorithm built on it round
+a real vector $y$ to a vector in $\{\pm 1, 0\}^n$, using two thresholds.
+
+\begin{algorithm}[Two-threshold rounding]\label{L09:alg:round}
+Input: a vector $y \in \R^n$ with $\max_i y_i^2 = 1$.
+\begin{enumerate}
+\item Choose $t$ uniformly at random from $(0, 1]$.
+\item For each $i \in [n]$, set
+  \[
+    x_i =
+    \begin{cases}
+      +1 & \text{if } y_i \ge \sqrt t , \\
+      -1 & \text{if } y_i \le -\sqrt t , \\
+      0 & \text{otherwise.}
+    \end{cases}
+  \]
+\end{enumerate}
+\begin{center}
+\begin{tikzpicture}[scale=2.5]
+  \draw[->] (-1.15,0) -- (1.25,0) node[right] {$y_i$};
+  \foreach \x/\l in {-1/-1, 0/0, 1/1} \draw (\x,0.04) -- (\x,-0.04) node[below] {$\l$};
+  \draw (-0.55,0.04) -- (-0.55,-0.04) node[below] {$-\sqrt t$};
+  \draw (0.55,0.04) -- (0.55,-0.04) node[below] {$\sqrt t$};
+  \node[above] at (-0.775,0.06) {$x_i = -1$};
+  \node[above] at (0,0.06) {$x_i = 0$};
+  \node[above] at (0.775,0.06) {$x_i = +1$};
+\end{tikzpicture}
+\end{center}
+\end{algorithm}
+
+Since $t > 0$, the coordinate $x_i$ is nonzero if and only if
+$y_i^2 \ge t$, and then $x_i$ has the sign of $y_i$. Because
+$y_i^2 \in [0, 1]$, this gives
+\begin{equation}\label{L09:eq:nonzero}
+  \Pr[x_i \ne 0] = \Pr[t \le y_i^2] = y_i^2 \qquad \text{for every } i .
+\end{equation}
+Unlike the threshold rounding behind Cheeger's inequality in \cref{ch:L08},
+which splits all vertices by a single threshold, this rounding uses two
+thresholds $\pm \sqrt t$ and leaves the vertices with $y_i^2 < t$
+unassigned, with $x_i = 0$.
+
+\begin{claim}\label{L09:clm:edge}
+Let $y \in \R^n$ with $\max_i y_i^2 = 1$, and let $x$ be the output of
+\cref{L09:alg:round}. For every pair $i, j \in [n]$,
+\[
+  \E |x_i + x_j| \le |y_i + y_j| \bigl( |y_i| + |y_j| \bigr) .
+\]
+\end{claim}
+
+\begin{proof}
+By symmetry we may assume that $y_i^2 \ge y_j^2$. Then $x_j \ne 0$ implies
+$x_i \ne 0$.
+
+\emph{Case 1: $y_i$ and $y_j$ have the same sign}, that is,
+$y_i y_j \ge 0$ (either may be $0$). Then
+$y_i \ge y_j \ge 0$ or $y_i \le y_j \le 0$, and the possible outcomes
+$(x_i, x_j)$ are $(0, 0)$, $(\pm 1, 0)$ and $(\pm 1, \pm 1)$, with equal
+signs. Hence $|x_i + x_j| = 2$ if $t \le y_j^2$, $|x_i + x_j| = 1$ if
+$y_j^2 < t \le y_i^2$, and $|x_i + x_j| = 0$ if $t > y_i^2$. Thus
+\[
+  \E |x_i + x_j|
+  = 1 \cdot \Pr[y_j^2 < t \le y_i^2] + 2 \Pr[t \le y_j^2]
+  = (y_i^2 - y_j^2) + 2 y_j^2 = y_i^2 + y_j^2
+  \le \bigl( |y_i| + |y_j| \bigr)^2 ,
+\]
+and $\bigl( |y_i| + |y_j| \bigr)^2 = |y_i + y_j| \bigl( |y_i| + |y_j| \bigr)$
+because $y_i$ and $y_j$ have the same sign.
+
+\emph{Case 2: $y_i$ and $y_j$ have opposite signs}, that is,
+$y_i y_j < 0$. When $t \le y_j^2$, both $x_i$ and $x_j$ are nonzero with
+opposite signs, so $x_i + x_j = 0$. When $y_j^2 < t \le y_i^2$, only $x_i$ is
+nonzero and $|x_i + x_j| = 1$. When $t > y_i^2$, both vanish. Thus
+\[
+  \E |x_i + x_j| = \Pr[y_j^2 < t \le y_i^2] = y_i^2 - y_j^2
+  = \bigl( |y_i| - |y_j| \bigr) \bigl( |y_i| + |y_j| \bigr)
+  = |y_i + y_j| \bigl( |y_i| + |y_j| \bigr) ,
+\]
+where the last step uses $|y_i + y_j| = |y_i| - |y_j|$ for numbers of
+opposite signs with $|y_i| \ge |y_j|$.
+\end{proof}
+
+\begin{theorem}[Trevisan's inequality~{\cite{trevisan2012max}}; see also Soto~{\cite{soto2015improved}}]\label{L09:thm:trevisan-reg}
+For every $d$-regular graph $G$ with $d \ge 1$,
+\[
+  \frac12 \beta_n \le \beta(G) \le \sqrt{2 \beta_n} .
+\]
+\end{theorem}
+
+\begin{proof}
+Let $Q_G = d I + A_G$, so that
+$x^{\top} Q_G x = \sum_{\{i, j\} \in E} (x_i + x_j)^2$ for every $x \in \R^n$.
+For every $x$, the identity
+$(x_i + x_j)^2 + (x_i - x_j)^2 = 2 (x_i^2 + x_j^2)$, summed over the edges,
+gives
+\[
+  \sum_{\{i, j\} \in E} \bigl[ (x_i + x_j)^2 + (x_i - x_j)^2 \bigr]
+  = \sum_{\{i, j\} \in E} 2 (x_i^2 + x_j^2)
+  = 2d \norm{x}_2^2 ,
+\]
+because each vertex lies on exactly $d$ edges. Hence
+$x^{\top} L_G x + x^{\top} Q_G x = 2d \norm{x}_2^2$, and since $\lambda_n$
+is the maximum of $x^{\top} L_G x / \norm{x}_2^2$,
+\begin{equation}\label{L09:eq:Q-min}
+  \min_{x \in \R^n,\ x \ne 0} \frac{x^{\top} Q_G x}{\norm{x}_2^2}
+  = 2d - \lambda_n = d \beta_n ,
+\end{equation}
+with the minimum attained at the eigenvectors of $L_G$ for $\lambda_n$.
+
+\emph{The first inequality.} Let $(L, R)$ attain the minimum in \cref{L09:def:beta}, and let
+$y \in \{\pm 1, 0\}^n$ be the corresponding vector, so that $y \ne 0$. For
+$y \in \{\pm 1, 0\}^n$ we have $|y_i + y_j| \le 2$, hence
+$(y_i + y_j)^2 \le 2 |y_i + y_j|$, and $\norm{y}_2^2 = \sum_i |y_i|$. By
+\eqref{L09:eq:Q-min} and~\eqref{L09:eq:beta-vec},
+\[
+  2d - \lambda_n
+  \le \frac{\sum_{\{i, j\} \in E} (y_i + y_j)^2}{\norm{y}_2^2}
+  \le \frac{\sum_{\{i, j\} \in E} 2 |y_i + y_j|}{\sum_i |y_i|}
+  = 2 d \beta(L, R) = 2 d \beta(G) .
+\]
+Dividing by $d$ gives $\beta_n \le 2 \beta(G)$.
+
+\emph{The second inequality.} Let $y \in \R^n$ be an eigenvector of $L_G$ for $\lambda_n$, so that
+$y^{\top} Q_G y = (2d - \lambda_n) \norm{y}_2^2 = d \beta_n \norm{y}_2^2$.
+Rescaling, we may assume that $\max_i y_i^2 = 1$. Let $x$ be the output of
+\cref{L09:alg:round} on $y$.
+Summing \cref{L09:clm:edge} over the edges and applying the Cauchy--Schwarz
+inequality,
+\begin{align*}
+  \E \sum_{\{i, j\} \in E} |x_i + x_j|
+  &\le \sum_{\{i, j\} \in E} |y_i + y_j| \bigl( |y_i| + |y_j| \bigr) \\
+  &\le \sqrt{\sum_{\{i, j\} \in E} (y_i + y_j)^2}
+       \sqrt{\sum_{\{i, j\} \in E} \bigl( |y_i| + |y_j| \bigr)^2} \\
+  &\overset{\text{(i)}}{\le} \sqrt{d \beta_n \norm{y}_2^2}
+       \sqrt{\sum_{\{i, j\} \in E} 2 (y_i^2 + y_j^2)} \\
+  &\overset{\text{(ii)}}{=} \sqrt{d \beta_n \norm{y}_2^2} \sqrt{2d \norm{y}_2^2}
+   = \sqrt{2 \beta_n} \, d \norm{y}_2^2 .
+\end{align*}
+Step (i) uses $y^{\top} Q_G y = d \beta_n \norm{y}_2^2$ and
+$(a + b)^2 \le 2 (a^2 + b^2)$, and step (ii) uses $d$-regularity. By
+\eqref{L09:eq:nonzero},
+$\E \sum_i |x_i| = \sum_i \Pr[t \le y_i^2] = \sum_i y_i^2 = \norm{y}_2^2$.
+Together,
+\begin{equation}\label{L09:eq:exp-reg}
+  \E \sum_{\{i, j\} \in E} |x_i + x_j|
+  \le \sqrt{2 \beta_n} \, d \, \E \sum_i |x_i| .
+\end{equation}
+
+The rounded vector $x$ depends on $t$ only through the set
+$\{i : y_i^2 \ge t\}$, so it takes at most $n$ distinct values
+$x^{(1)}, \dots, x^{(k)}$, with probabilities $w_1, \dots, w_k$ summing to
+$1$. \added{Each $x^{(l)}$ is nonzero, because some $i$ has
+$y_i^2 = 1 \ge t$.} Let
+$u_l = \sum_{\{i, j\} \in E} |x^{(l)}_i + x^{(l)}_j|$ and
+$v_l = d \sum_i |x^{(l)}_i| > 0$. Then \eqref{L09:eq:exp-reg} says
+$\sum_l w_l u_l \le \sqrt{2 \beta_n} \sum_l w_l v_l$, so by
+\cref{L09:lem:avg} some $l$ satisfies $u_l / v_l \le \sqrt{2 \beta_n}$.
+By~\eqref{L09:eq:beta-vec}, $\beta(G) \le u_l / v_l \le \sqrt{2 \beta_n}$.
+\end{proof}
+
+\begin{remark}\label{L09:rem:constructive}
+The proof is constructive, as for Cheeger's inequality: computing an
+eigenvector $y$ for $\lambda_n$ and trying the at most $n$ threshold vectors
+(the outputs for the positive values $t$ among $y_1^2, \dots, y_n^2$) finds
+disjoint $L, R$ with
+$L \cup R \ne \emptyset$ and $\beta(L, R) \le \sqrt{2 \beta_n}$.
+\end{remark}
+
+\subsection{Generalization to irregular graphs}
+
+For irregular graphs the key change is to measure the sizes of sets and the
+lengths of vectors differently, using the degrees, and to work with a
+normalized Laplacian. In this subsection, $G$ has no isolated vertices. Let
+$d_i \ge 1$ be the degree of vertex $i$, let $D = \diag(d_1, \dots, d_n)$,
+and let $D^{-1/2} = \diag(1/\sqrt{d_1}, \dots, 1/\sqrt{d_n})$. For
+$S \subseteq V$ and $y \in \R^n$ we write
+\[
+  |S|_D \coloneqq \sum_{i \in S} d_i ,
+  \qquad
+  \norm{y}_D^2 \coloneqq y^{\top} D y = \sum_i d_i y_i^2 .
+\]
+
+\begin{definition}\label{L09:def:normalized}
+The \emph{normalized Laplacian} of $G$ is
+$\NLap_G \coloneqq D^{-1/2} L_G D^{-1/2}$, and
+\[
+  \lambda_n(\NLap_G) \coloneqq \max_{x \in \R^n,\ x \ne 0}
+  \frac{x^{\top} \NLap_G x}{\norm{x}_2^2}
+\]
+is its largest eigenvalue.
+\end{definition}
+
+Substituting $y = D^{-1/2} x$, which is a bijection of
+$\R^n \setminus \{0\}$, gives
+\begin{equation}\label{L09:eq:lam-normalized}
+  \lambda_n(\NLap_G)
+  = \max_{y \in \R^n,\ y \ne 0} \frac{y^{\top} L_G y}{y^{\top} D y}
+  = \max_{y \ne 0} \frac{\sum_{\{i, j\} \in E} (y_i - y_j)^2}{\sum_i d_i y_i^2} ,
+\end{equation}
+and the maximum is attained at $y = D^{-1/2} x$ for the eigenvectors $x$ of
+$\NLap_G$ for $\lambda_n(\NLap_G)$. So moving to the normalized Laplacian
+simply replaces the $\ell_2$ length of the vector by the weighted $\ell_2$
+length $\norm{y}_D$.
+
+\begin{definition}\label{L09:def:beta-irr}
+For disjoint sets $L, R \subseteq V$ with $S = L \cup R \ne \emptyset$, let
+\[
+  \beta(L, R) \coloneqq
+  \frac{2 |E(L)| + 2 |E(R)| + |E(S, \bar S)|}{|S|_D} ,
+\]
+and let the \emph{bipartiteness gap} of $G$ be $\beta(G) \coloneqq \min
+\beta(L, R)$ over all such pairs. As in~\eqref{L09:eq:beta-vec},
+\begin{equation}\label{L09:eq:beta-irr-vec}
+  \beta(G) = \min_{y \in \{\pm 1, 0\}^n,\ y \ne 0}
+  \frac{\sum_{\{i, j\} \in E} |y_i + y_j|}{\sum_i d_i |y_i|} .
+\end{equation}
+\end{definition}
+
+For a $d$-regular graph, $|S|_D = d |S|$, so this agrees with
+\cref{L09:def:beta}.
+
+\begin{proposition}\label{L09:prop:bip-irr}
+If $G$ has a bipartite connected component, then $\lambda_n(\NLap_G) = 2$.
+\end{proposition}
+
+\begin{proof}
+Let $S$ be the vertex set of a bipartite connected component, with sides $L$
+and $R$, and let $y_i = 1$ for $i \in L$, $y_i = -1$ for $i \in R$, and $y_i = 0$
+otherwise. Every edge incident to $S$ joins $L$ to $R$, so
+$|S|_D = 2 |E(L, R)|$, and
+\[
+  \frac{y^{\top} L_G y}{y^{\top} D y}
+  = \frac{\sum_{\{i, j\} \in E} (y_i - y_j)^2}{\sum_i d_i y_i^2}
+  = \frac{4 |E(L, R)|}{|S|_D} = 2 .
+\]
+By~\eqref{L09:eq:lam-normalized}, $\lambda_n(\NLap_G) \ge 2$. \added{Conversely,
+for every $z \in \R^n$ and every edge $\{i, j\}$ we have
+$(z_i - z_j)^2 \le 2 (z_i^2 + z_j^2)$, and summing over the edges gives
+$z^{\top} L_G z \le 2 \sum_i d_i z_i^2$, so $\lambda_n(\NLap_G) \le 2$.}
+\end{proof}
+
+\begin{definition}\label{L09:def:beta-n-irr}
+Let $\beta_n \coloneqq 2 - \lambda_n(\NLap_G)$.
+\end{definition}
+
+For a $d$-regular graph, $\NLap_G = L_G / d$, so this agrees with
+\cref{L09:def:beta-n}.
+
+\begin{proposition}\label{L09:prop:beta-n-min}
+\[
+  \beta_n = \min_{y \in \R^n,\ y \ne 0}
+  \frac{\sum_{\{i, j\} \in E} (y_i + y_j)^2}{\sum_i d_i y_i^2} ,
+\]
+and the minimum is attained at $y = D^{-1/2} x$ for every eigenvector $x$ of
+$\NLap_G$ for $\lambda_n(\NLap_G)$.
+\end{proposition}
+
+\begin{proof}
+For every $y \in \R^n$,
+\begin{equation}\label{L09:eq:sum-identity}
+  \sum_{\{i, j\} \in E} \bigl[ (y_i + y_j)^2 + (y_i - y_j)^2 \bigr]
+  = 2 \sum_{\{i, j\} \in E} (y_i^2 + y_j^2)
+  = 2 \sum_i d_i y_i^2 .
+\end{equation}
+By~\eqref{L09:eq:lam-normalized},
+$\sum_{\{i, j\} \in E} (y_i - y_j)^2 \le \lambda_n(\NLap_G) \sum_i d_i y_i^2$
+for every $y$, with equality at $y = D^{-1/2} x$ for the eigenvectors $x$.
+Subtracting this from~\eqref{L09:eq:sum-identity} gives
+$\sum_{\{i, j\} \in E} (y_i + y_j)^2 \ge (2 - \lambda_n(\NLap_G)) \sum_i d_i y_i^2$,
+with equality at the same vectors.
+\end{proof}
+
+\begin{theorem}[Trevisan~{\cite{trevisan2012max}}]\label{L09:thm:trevisan}
+For every graph $G$ without isolated vertices,
+\[
+  \frac12 \beta_n \le \beta(G) \le \sqrt{2 \beta_n} .
+\]
+\end{theorem}
+
+\begin{proof}
+\emph{The first inequality.} For $y \in \{\pm 1, 0\}^n$ we have
+$(y_i + y_j)^2 \le 2 |y_i + y_j|$ and $\sum_i d_i y_i^2 = \sum_i d_i |y_i|$.
+By \cref{L09:prop:beta-n-min} and~\eqref{L09:eq:beta-irr-vec},
+\begin{align*}
+  \beta_n
+  &= \min_{y \in \R^n,\ y \ne 0}
+    \frac{\sum_{\{i, j\} \in E} (y_i + y_j)^2}{\sum_i d_i y_i^2}
+  \le \min_{y \in \{\pm 1, 0\}^n,\ y \ne 0}
+    \frac{\sum_{\{i, j\} \in E} (y_i + y_j)^2}{\sum_i d_i y_i^2} \\
+  &\le \min_{y \in \{\pm 1, 0\}^n,\ y \ne 0}
+    \frac{\sum_{\{i, j\} \in E} 2 |y_i + y_j|}{\sum_i d_i y_i^2}
+  = 2 \beta(G) .
+\end{align*}
+
+\emph{The second inequality.} \added{Let $\varphi$ be an eigenvector of $\NLap_G$ for $\lambda_n(\NLap_G)$
+and let $y = D^{-1/2} \varphi$}, so that
+$\sum_{\{i, j\} \in E} (y_i + y_j)^2 = \beta_n \sum_i d_i y_i^2$ by
+\cref{L09:prop:beta-n-min}. Rescale $y$ so that $\max_i y_i^2 = 1$, and let
+$x \in \{\pm 1, 0\}^n$ be the output of \cref{L09:alg:round} on $y$.
+\Cref{L09:clm:edge} holds as before, since its proof does not use regularity.
+Summing it over the edges and applying the Cauchy--Schwarz inequality as in
+the regular case,
+\begin{align*}
+  \E \sum_{\{i, j\} \in E} |x_i + x_j|
+  &\le \sum_{\{i, j\} \in E} |y_i + y_j| \bigl( |y_i| + |y_j| \bigr) \\
+  &\le \sqrt{\sum_{\{i, j\} \in E} (y_i + y_j)^2}
+       \sqrt{\sum_{\{i, j\} \in E} \bigl( |y_i| + |y_j| \bigr)^2} \\
+  &\le \sqrt{\beta_n \sum_i d_i y_i^2}
+       \sqrt{\sum_{\{i, j\} \in E} 2 (y_i^2 + y_j^2)}
+   = \sqrt{2 \beta_n} \sum_i d_i y_i^2 .
+\end{align*}
+By~\eqref{L09:eq:nonzero},
+$\E \sum_i d_i |x_i| = \sum_i d_i \Pr[t \le y_i^2] = \sum_i d_i y_i^2$.
+Hence
+\[
+  \E \sum_{\{i, j\} \in E} |x_i + x_j| \le \sqrt{2 \beta_n} \,
+  \E \sum_i d_i |x_i| .
+\]
+As in the regular case, $x$ takes at most $n$ distinct values, all nonzero,
+so by \cref{L09:lem:avg} some $x$ in the support satisfies
+$\sum_{\{i, j\} \in E} |x_i + x_j| \le \sqrt{2 \beta_n} \sum_i d_i |x_i|$.
+By~\eqref{L09:eq:beta-irr-vec}, $\beta(G) \le \sqrt{2 \beta_n}$.
+\end{proof}
+
+As in \cref{L09:rem:constructive}, such an $x$ can be found by searching over
+the at most $n$ threshold vectors. We record this procedure.
+
+\begin{corollary}[Trevisan's rounding]\label{L09:cor:rounding}
+Let $G$ be a graph without isolated vertices. Compute an eigenvector
+$\varphi$ of $\NLap_G$ for $\lambda_n(\NLap_G)$, set $y = D^{-1/2} \varphi$
+scaled so that $\max_i y_i^2 = 1$, and among the outputs of
+\cref{L09:alg:round} for the positive values $t$ among
+$y_1^2, \dots, y_n^2$, take one, $z$, minimizing
+$\sum_{\{i, j\} \in E} |z_i + z_j| / \sum_i d_i |z_i|$. Then
+$L = \{i : z_i = 1\}$ and $R = \{i : z_i = -1\}$ are disjoint,
+$L \cup R \ne \emptyset$, and $\beta(L, R) \le \sqrt{2 \beta_n}$.
+\end{corollary}
+
+\begin{proof}
+For $t$ in an interval $(a, b]$ between consecutive values in
+$\{0\} \cup \{y_1^2, \dots, y_n^2\}$, the output of \cref{L09:alg:round} on
+$y$ equals its output for $t = b$, so every outcome is among the vectors
+tried. The proof of \cref{L09:thm:trevisan} shows that some outcome
+$z \ne 0$ satisfies the bound.
+\end{proof}
+
+\subsection{A spectral algorithm for Max-Cut}
+
+Trevisan's rounding is a \emph{partial} rounding: it finds a set
+$S = L \cup R$ such that the pair $(L, R)$ cuts almost all edges incident to
+$S$, but it says nothing about the edges of $E(\bar S)$. The idea is to beat
+$1/2$ on the edges of $E(L, R)$, to do acceptably on the edges of
+$E(S, \bar S)$ by cutting half of them, and to recurse on the edges of
+$E(\bar S)$. For $U \subseteq V$, let $G[U] = (U, E(U))$ be the subgraph
+induced by $U$. As in \cref{ch:L04}, we assume exact arithmetic, here for the
+eigenvector computations.
+
+\begin{algorithm}[Recursive spectral cut]\label{L09:alg:recursive}
+Input: a graph $G = (V, E)$. Output: a partition of $V$ into two sets.
+\begin{enumerate}
+\item If $E = \emptyset$, return $(V, \emptyset)$.
+\item Apply Trevisan's rounding (\cref{L09:cor:rounding}) to $G$
+  \added{with its isolated vertices removed}, obtaining disjoint $L, R$ with
+  $S = L \cup R \ne \emptyset$.
+\item Apply the algorithm recursively to $G[\bar S]$, obtaining a partition
+  $(L', R')$ of $\bar S$.
+\item Return the better of the two cuts $(L \cup L', R \cup R')$ and
+  $(L \cup R', R \cup L')$, that is, the one that cuts more edges of $G$.
+\end{enumerate}
+\end{algorithm}
+
+The recursion terminates because $G[\bar S]$ has fewer vertices than $G$. See
+\cref{L09:fig:alg}. For a graph $G$ with at least one edge, let
+$\mathrm{ALG}(G)$ be the fraction of the edges of $G$ cut by the
+output. It may depend on the eigenvectors chosen, and the bounds below hold
+for every choice.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \draw (0,0) ellipse (4.5 and 2);
+  \draw (0.5,-1.988) -- (0.5,1.988);
+  \draw (-4.5,0) -- (0.5,0);
+  \draw (0.5,0.35) -- (4.431,0.35);
+  \node at (-2,0.9) {$L$};
+  \node at (-2,-0.9) {$R$};
+  \node at (2.5,1.05) {$L'$};
+  \node at (2.5,-0.75) {$R'$};
+  \node at (-2,-2.35) {$S = L \cup R$};
+  \node at (2.5,-2.35) {$\bar S = L' \cup R'$};
+\end{tikzpicture}
+\caption{One step of \cref{L09:alg:recursive}. Trevisan's rounding finds
+$S = L \cup R$, the recursion splits $\bar S$ into $L'$ and $R'$, and the
+output is the better of $(L \cup L', R \cup R')$ and
+$(L \cup R', R \cup L')$.}
+\label{L09:fig:alg}
+\end{figure}
+
+\begin{theorem}\label{L09:thm:alg}
+For every graph $G$ with at least one edge, if
+$\operatorname{maxcut}(G) = 1 - \varepsilon$, then
+$\mathrm{ALG}(G) \ge 1 - 4 \sqrt{\varepsilon}$.
+\end{theorem}
+
+\begin{corollary}\label{L09:cor:ratio}
+The algorithm that outputs the better of the greedy cut and the cut of
+\cref{L09:alg:recursive} cuts at least
+$\frac{32}{63} \operatorname{maxcut}(G) \cdot m$ edges of every graph $G$
+with $m \ge 1$ edges. Thus its approximation ratio is at least
+$32/63 > 0.507$.
+\end{corollary}
+
+The rest of this subsection proves these two results. The first step bounds
+the bipartiteness gap of a graph with a large max-cut.
+
+\begin{claim}\label{L09:clm:beta-eps}
+Let $G$ have no isolated vertices and $\operatorname{maxcut}(G) = 1 - \varepsilon$.
+Then $\beta(G) \le \varepsilon$, and hence $\beta_n \le 2 \varepsilon$.
+\end{claim}
+
+\begin{proof}
+Let $S_*$ be an optimal cut of $G$, and take $S = V$, $L = S_*$ and
+$R = \bar S_*$, so that $E(S, \bar S) = \emptyset$. Since
+$|E(S_*)| + |E(\bar S_*)| + |E(S_*, \bar S_*)| = m$ and
+$|E(S_*, \bar S_*)| = (1 - \varepsilon) m$, we have
+$|E(S_*)| + |E(\bar S_*)| \mathrel{\added{=}} \varepsilon m$. Since
+$|V|_D = 2m$,
+\[
+  \beta(G) \le \beta(S_*, \bar S_*)
+  = \frac{2 |E(S_*)| + 2 |E(\bar S_*)|}{|V|_D}
+  = \frac{2 \varepsilon m}{2m} = \varepsilon .
+\]
+By \cref{L09:thm:trevisan},
+$\frac12 \beta_n \le \beta(G) \le \varepsilon$.
+\end{proof}
+
+By \cref{L09:cor:rounding}, Trevisan's rounding applied to such a graph finds
+disjoint $L, R$ with $S = L \cup R \ne \emptyset$ and
+\begin{equation}\label{L09:eq:beta-2sqrt}
+  \beta(L, R) = \frac{2 |E(L)| + 2 |E(R)| + |E(S, \bar S)|}{|S|_D}
+  \le \sqrt{2 \cdot 2 \varepsilon} = 2 \sqrt{\varepsilon} .
+\end{equation}
+\added{The analysis uses \cref{L09:thm:trevisan} and \cref{L09:cor:rounding}
+for general graphs, not only for regular ones, because the recursion runs on
+$G[\bar S]$, which is in general not regular even when $G$ is.}
+
+Next we bound the number of edges cut by the better of
+$(L \cup L', R \cup R')$ and $(L \cup R', R \cup L')$; merging the two
+partial cuts is easy. Since $S = L \cup R$ and $\bar S = L' \cup R'$,
+\[
+  |E(S, \bar S)| = |E(L, L')| + |E(L, R')| + |E(R, L')| + |E(R, R')| .
+\]
+The cut $(L \cup L', R \cup R')$ cuts the edges of $E(L, R)$, $E(L', R')$,
+$E(L, R')$ and $E(R, L')$; the cut $(L \cup R', R \cup L')$ cuts those of
+$E(L, R)$, $E(L', R')$, $E(L, L')$ and $E(R, R')$. Since
+\[
+  \max \bigl\{ |E(L, L')| + |E(R, R')|,\ |E(L, R')| + |E(R, L')| \bigr\}
+  \ge \frac12 |E(S, \bar S)| ,
+\]
+the better of the two cuts cuts at least half of the edges of
+$E(S, \bar S)$. The recursion cuts $|E(L', R')|$ edges of $G[\bar S]$, which
+is $|E(\bar S)| \mathrm{ALG}(G[\bar S])$ when $E(\bar S) \ne \emptyset$
+and $0$ otherwise. Hence
+\begin{equation}\label{L09:eq:merge}
+  m \mathrm{ALG}(G) \ge |E(L, R)| + \frac12 |E(S, \bar S)|
+  + |E(\bar S)| \mathrm{ALG}(G[\bar S]) ,
+\end{equation}
+where the last term is read as $0$ when $E(\bar S) = \emptyset$.
+
+\begin{lemma}\label{L09:lem:good}
+Let $L, R \subseteq V$ be disjoint, let $S = L \cup R$ with $|S|_D > 0$, and
+let $\varepsilon \ge 0$. If $\beta(L, R) \le 2 \sqrt{\varepsilon}$, then
+\[
+  \frac{|E(L, R)| \added{{} + \frac12 |E(S, \bar S)|}}
+       {|E(L)| + |E(R)| + |E(L, R)| + |E(S, \bar S)|}
+  \ge 1 - 2 \sqrt{\varepsilon} .
+\]
+\end{lemma}
+
+The denominator is $|E(S)| + |E(S, \bar S)|$, the number of edges incident
+to $S$.
+
+\begin{proof}
+Write $a = |E(L)| + |E(R)|$, $b = |E(L, R)|$ and $c = |E(S, \bar S)|$. Every
+edge of $E(S) = E(L) \cup E(R) \cup E(L, R)$ has two endpoints in $S$, and
+every edge of $E(S, \bar S)$ has one, so $|S|_D = 2a + 2b + c$. Hence
+$\beta(L, R) \le 2 \sqrt{\varepsilon}$ means
+\[
+  \frac{2a + c}{2a + 2b + c} = 1 - \frac{2b}{2a + 2b + c}
+  \le 2 \sqrt{\varepsilon} ,
+  \qquad\text{or equivalently}\qquad
+  \frac{b}{a + b + \frac12 c} \ge 1 - 2 \sqrt{\varepsilon} .
+\]
+The ratio $b / (a + b + \frac12 c)$ is at most $1$, and adding the same
+nonnegative number $\frac12 c$ to the numerator and the denominator of a ratio
+at most $1$ does not decrease it. Hence
+$(b + \frac12 c) / (a + b + c) \ge 1 - 2 \sqrt{\varepsilon}$, which is the
+claim.
+\end{proof}
+
+Combining \eqref{L09:eq:merge}, \eqref{L09:eq:beta-2sqrt} and
+\cref{L09:lem:good},
+\begin{equation}\label{L09:eq:recursion}
+  m \mathrm{ALG}(G) \ge (1 - 2 \sqrt{\varepsilon})
+  \bigl( |E(S)| + |E(S, \bar S)| \bigr)
+  + |E(\bar S)| \mathrm{ALG}(G[\bar S]) .
+\end{equation}
+It remains to see how large the max-cut of $G[\bar S]$ can be.
+
+\begin{proposition}\label{L09:prop:residual}
+Let $\operatorname{maxcut}(G) = 1 - \varepsilon$, let $S \subseteq V$, and
+assume that $E(\bar S) \ne \emptyset$. Then
+\[
+  \operatorname{maxcut}(G[\bar S]) \ge 1 - \varepsilon \frac{m}{|E(\bar S)|} .
+\]
+\end{proposition}
+
+\begin{proof}
+An optimal cut of $G$ cuts at most all of the edges of $E(S)$ and of
+$E(S, \bar S)$, and, being a cut of $G[\bar S]$ when restricted to $\bar S$,
+at most $\operatorname{maxcut}(G[\bar S]) \, |E(\bar S)|$ edges of
+$E(\bar S)$. So
+\[
+  (1 - \varepsilon) m = \operatorname{maxcut}(G) \, m
+  \le |E(S)| + |E(S, \bar S)| + \operatorname{maxcut}(G[\bar S]) \, |E(\bar S)| .
+\]
+Using $m = |E(S)| + |E(S, \bar S)| + |E(\bar S)|$,
+\begin{align*}
+  \operatorname{maxcut}(G[\bar S])
+  &\ge \frac{1}{|E(\bar S)|} \Bigl[ (1 - \varepsilon)
+     \bigl( |E(S)| + |E(S, \bar S)| + |E(\bar S)| \bigr)
+     - |E(S)| - |E(S, \bar S)| \Bigr] \\
+  &= \frac{1}{|E(\bar S)|} \Bigl[ (1 - \varepsilon) |E(\bar S)|
+     - \varepsilon \bigl( |E(S)| + |E(S, \bar S)| \bigr) \Bigr] \\
+  &= 1 - \varepsilon - \varepsilon \, \frac{|E(S)| + |E(S, \bar S)|}{|E(\bar S)|}
+   = 1 - \varepsilon \frac{m}{|E(\bar S)|} . \qedhere
+\end{align*}
+\end{proof}
+
+\begin{proof}[Proof of \cref{L09:thm:alg}]
+For $n \ge 2$ and $\varepsilon \in [0, 1]$, let $V_n(\varepsilon)$ be the
+\added{largest} value of $1 - \mathrm{ALG}(G)$ over all graphs $G$ with
+at most $n$ vertices, at least one edge and
+$\operatorname{maxcut}(G) \mathrel{\added{\ge}} 1 - \varepsilon$, and over
+all choices of eigenvectors in the algorithm. \added{The largest value exists,
+because $1 - \mathrm{ALG}(G)$ is a fraction whose denominator is at most
+$n^2$.} The theorem states
+that $V_n(\varepsilon) \le 4 \sqrt{\varepsilon}$ for all $n$ and
+$\varepsilon$. We prove this by induction on $n$; the argument for $n$ uses
+the bound only for graphs with fewer vertices.
+
+Let $G$ have $n$ vertices, at least one edge and
+$\operatorname{maxcut}(G) = 1 - \varepsilon'$ with $\varepsilon' \le \varepsilon$,
+and consider a run of the algorithm on $G$. Removing isolated vertices
+changes neither the edges nor the max-cut, so \cref{L09:clm:beta-eps} and
+\eqref{L09:eq:recursion} apply with $\varepsilon'$. Let
+$\delta = |E(\bar S)| / m \in [0, 1]$, so that
+$|E(S)| + |E(S, \bar S)| = (1 - \delta) m$.
+
+If $\delta = 0$, then~\eqref{L09:eq:recursion} gives
+$\mathrm{ALG}(G) \ge 1 - 2 \sqrt{\varepsilon'}
+\ge 1 - 4 \sqrt{\varepsilon}$.
+
+If $\delta > 0$, then $G[\bar S]$ has at least one edge and fewer vertices
+than $G$, because $S \ne \emptyset$, and by \cref{L09:prop:residual},
+$\operatorname{maxcut}(G[\bar S]) \ge 1 - \varepsilon' / \delta
+\ge 1 - \varepsilon / \delta$. If $\varepsilon / \delta \le 1$, the induction
+hypothesis gives
+$1 - \mathrm{ALG}(G[\bar S]) \le V_{n-1}(\varepsilon / \delta)
+\le 4 \sqrt{\varepsilon / \delta}$; if $\varepsilon / \delta > 1$, the bound
+$1 - \mathrm{ALG}(G[\bar S]) \le 1 < 4 \sqrt{\varepsilon / \delta}$
+holds trivially. Dividing
+\eqref{L09:eq:recursion} by $m$,
+\begin{align*}
+  1 - \mathrm{ALG}(G)
+  &\le 1 - (1 - 2 \sqrt{\varepsilon}) (1 - \delta)
+     - \delta \mathrm{ALG}(G[\bar S]) \\
+  &= 2 \sqrt{\varepsilon} (1 - \delta)
+     + \delta \bigl( 1 - \mathrm{ALG}(G[\bar S]) \bigr) \\
+  &\le 2 \sqrt{\varepsilon} (1 - \delta) + \delta \cdot 4
+     \sqrt{\frac{\varepsilon}{\delta}}
+   = 2 \sqrt{\varepsilon} (1 - \delta) + 4 \sqrt{\delta} \sqrt{\varepsilon} ,
+\end{align*}
+where the first line uses $\varepsilon' \le \varepsilon$. For the run at
+hand, and when $\varepsilon / \delta \le 1$, this is the recursion
+$1 - \mathrm{ALG}(G) \le 2 \sqrt{\varepsilon} (1 - \delta)
++ \delta V_{n-1}(\varepsilon / \delta)$. Now
+\[
+  2 \sqrt{\varepsilon} (1 - \delta)
+  = 2 \sqrt{\varepsilon} (1 + \sqrt{\delta}) (1 - \sqrt{\delta})
+  \le 4 \sqrt{\varepsilon} (1 - \sqrt{\delta}) ,
+\]
+because $1 + \sqrt{\delta} \le 2$. Therefore
+$1 - \mathrm{ALG}(G) \le 4 \sqrt{\varepsilon} (1 - \sqrt{\delta})
++ 4 \sqrt{\delta} \sqrt{\varepsilon} = 4 \sqrt{\varepsilon}$. Since $G$ and
+the run were arbitrary, $V_n(\varepsilon) \le 4 \sqrt{\varepsilon}$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L09:cor:ratio}]
+\added{The greedy algorithm processes the vertices in any order and places
+each vertex on the side opposite to the majority of its already placed
+neighbors. Each edge is decided when its later endpoint is placed, and at
+least half of the edges decided at each step are cut, so it cuts at least
+$m/2$ edges.} Let $\varepsilon = 1 - \operatorname{maxcut}(G) < 1$. By
+\cref{L09:thm:alg}, the better of the two cuts has value at least
+$\max\{\frac12, 1 - 4 \sqrt{\varepsilon}\}$, so its ratio to
+$\operatorname{maxcut}(G) = 1 - \varepsilon$ is at least
+\[
+  \max \Bigl\{ \frac{1}{2 (1 - \varepsilon)},\
+  \frac{1 - 4 \sqrt{\varepsilon}}{1 - \varepsilon} \Bigr\} .
+\]
+The two terms are equal at $\varepsilon = 1/64$, where each is $32/63$.
+\added{If $\varepsilon \ge 1/64$, the first term is at least
+$\frac{1}{2 \cdot 63/64} = \frac{32}{63}$. If $\varepsilon \le 1/64$, put
+$s = \sqrt{\varepsilon} \le 1/8$; then
+$63 (1 - 4s) - 32 (1 - s^2) = 32 s^2 - 252 s + 31 = (1 - 8s)(31 - 4s) \ge 0$,
+so the second term is at least $32/63$.}
+\end{proof}
+
+\begin{remark}
+\added{Finer analyses give better ratios for variants of this algorithm:
+$0.531$ in Trevisan's paper~\cite{trevisan2012max}, and $0.614$ by
+Soto~\cite{soto2015improved}.}
+\end{remark}

@@ -1,0 +1,490 @@
+\section{The Ellipsoid Algorithm, This Time Without Ellipsoids}\label{ch:L25}
+\chaptersource{Lecture of October 27, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+Linear programs can be solved in polynomial time by two kinds of
+algorithms, ellipsoid-type algorithms and interior point algorithms, and
+this lecture develops the ellipsoid-type approach. Its basic subroutine finds a
+point in a convex set $K$ that is accessible only through a separation
+oracle, or certifies that $K$ has tiny volume. The general scheme keeps a
+region that contains $K$, queries its center, and uses the answer to
+replace the region by a smaller one; if the volume shrinks by a factor
+$1 - \delta$ in each step, then $O(\delta^{-1} \log(\text{volume ratio}))$
+steps suffice. We compare three choices of the region (centroids of
+polytopes, ellipsoids and simplices) and analyze in full the simplices
+method of Yamnitsky and Levin~\cite{yamnitsky1982old}, which keeps a
+simplex, needs no square roots, and shrinks the volume by a factor
+$1 - \Theta(1/n^2)$ per step. For the feasibility of linear programs, two
+facts that we state without proof, one of them a bit-size bound as in
+\cref{ch:L24}, make the number of iterations polynomial in the input
+size.
+
+\subsection{Feasibility and separation oracles}\label{L25:sec:oracle}
+
+The basic subroutine is the following feasibility problem.
+
+\begin{definition}\label{L25:def:feasibility}
+In the \emph{feasibility problem}, we are given a convex compact set
+$K \subseteq \R^n$ and a number $\varepsilon > 0$, and we must either find
+a point $x \in K$ or show that $\vol(K) \le \varepsilon$.
+\end{definition}
+
+The set $K$ is not given explicitly; we can only ask questions about it.
+
+\begin{definition}\label{L25:def:oracle}
+A \emph{(strong) separation oracle} for a convex compact set
+$K \subseteq \R^n$ takes as input a point $c \in \R^n$ (the letter
+stands for check, or center) and outputs
+\begin{itemize}
+  \item YES if $c \in K$;
+  \item NO if $c \notin K$, together with a hyperplane separating $c$
+    from $K$, that is, a vector $a \in \R^n$ with $a \ne 0$ such that
+    \[
+      K \subseteq \{ x \in \R^n : a^{\top} x < a^{\top} c \}.
+    \]
+\end{itemize}
+\end{definition}
+
+\added{Such a vector $a$ exists for every $c \notin K$. If
+$K = \emptyset$, every $a \ne 0$ works. Otherwise, if $p$ is the
+point of $K$ nearest to $c$, then $a = c - p$ satisfies
+$a^{\top} x \le a^{\top} p = a^{\top} c - \norm{a}_2^2 < a^{\top} c$ for
+all $x \in K$.} \Cref{L25:fig:oracle} shows the three cases. In general
+one can even handle \emph{weak} separation oracles, which tolerate errors
+of some $\varepsilon > 0$, but we do not pursue this here; the book of
+Gr\"otschel, Lov\'asz and Schrijver~\cite{grotschel1988geometric} has many
+details.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \draw (-0.9, 0.1) -- (0.1, 1.0) -- (1.0, 0.0) -- (0.0, -0.9) -- cycle;
+  \node at (0.35, -0.3) {$K$};
+  \fill (-0.25, 0.25) circle (1.6pt);
+  \node[above right] at (-0.28, 0.22) {$c$};
+  \node at (0.05, -1.5) {YES};
+  \begin{scope}[xshift=3.8cm]
+    \draw (-0.9, 0.1) -- (0.1, 1.0) -- (1.0, 0.0) -- (0.0, -0.9) -- cycle;
+    \node at (0.35, -0.3) {$K$};
+    \fill (-0.4, 0.55) circle (1.6pt);
+    \node[above left] at (-0.4, 0.55) {$c$};
+    \node at (0.05, -1.5) {YES};
+  \end{scope}
+  \begin{scope}[xshift=7.6cm]
+    \draw (-0.9, 0.1) -- (0.1, 1.0) -- (1.0, 0.0) -- (0.0, -0.9) -- cycle;
+    \node at (0.1, 0.0) {$K$};
+    \draw[dashed] (-2.0, 0.4) -- (-0.4, 2.0);
+    \fill (-1.2, 1.2) circle (1.6pt);
+    \node[below right] at (-1.15, 1.15) {$c$};
+    \draw[->, thick] (-1.2, 1.2) -- (-1.75, 1.75);
+    \node[above left] at (-1.75, 1.75) {$a$};
+    \node at (0.05, -1.5) {NO};
+  \end{scope}
+\end{tikzpicture}
+\caption{A separation oracle. It answers YES when $c$ lies in $K$,
+including its boundary. When $c \notin K$, it answers NO and returns a
+vector $a \ne 0$; the hyperplane $\{ x : a^{\top} x = a^{\top} c \}$
+(dashed) passes through $c$, and $K$ lies strictly on the side opposite
+to $a$.}
+\label{L25:fig:oracle}
+\end{figure}
+
+\subsection{The general approach}\label{L25:sec:general}
+
+The general approach is a form of binary search. At each time $t$, we
+maintain a region $\mathcal{E}^{(t)} \subseteq \R^n$ such that the
+following hold.
+\begin{enumerate}
+  \item[(a)] $\mathcal{E}^{(0)} \supseteq K$.
+  \item[(b)] At each time we test a point $c^{(t)}$, a center of
+    $\mathcal{E}^{(t)}$ (in a sense that depends on the shape), with the separation oracle. If the answer is
+    YES, we are done. If it is NO, with vector $a^{(t)}$, we find a
+    region $\mathcal{E}^{(t+1)}$ that contains
+    \[
+      \mathcal{E}^{(t)} \cap
+      \{ x \in \R^n : (a^{(t)})^{\top} x < (a^{(t)})^{\top} c^{(t)} \} .
+    \]
+  \item[(c)] In the NO case, $\vol(\mathcal{E}^{(t+1)}) \le
+    (1 - \delta) \vol(\mathcal{E}^{(t)})$, for a parameter
+    $\delta \in (0, 1]$.
+\end{enumerate}
+
+\begin{lemma}\label{L25:lem:scheme}
+Suppose that the regions satisfy (a), (b) and (c), let $\varepsilon > 0$,
+and let $T$ be an integer with
+\[
+  T \ge \frac{1}{\delta} \ln \Bigl( \frac{\vol(\mathcal{E}^{(0)})}{\varepsilon} \Bigr) .
+\]
+If the oracle answers NO to the first $T$ queries, then
+$\vol(K) \le \varepsilon$. Hence the scheme solves the feasibility
+problem with at most $T$ oracle calls.
+\end{lemma}
+
+\begin{proof}
+We show by induction on $t$ that $K \subseteq \mathcal{E}^{(t)}$ as long
+as all answers are NO. This holds for $t = 0$ by (a). If
+$K \subseteq \mathcal{E}^{(t)}$ and the answer at $c^{(t)}$ is NO, then
+$K$ lies in the open halfspace
+$\{ x : (a^{(t)})^{\top} x < (a^{(t)})^{\top} c^{(t)} \}$ by the definition
+of the oracle, so $K$ lies in the intersection in (b), and hence in
+$\mathcal{E}^{(t+1)}$. If the first $T$ answers are NO, then by (c),
+\[
+  \vol(\mathcal{E}^{(T)}) \le (1 - \delta)^T \vol(\mathcal{E}^{(0)})
+  \le e^{-\delta T} \vol(\mathcal{E}^{(0)}) \le \varepsilon,
+\]
+and therefore $\vol(K) \le \varepsilon$, since
+$K \subseteq \mathcal{E}^{(T)}$. If some call answers YES, we have already
+found a point of $K$.
+\end{proof}
+
+To make this scheme a polynomial-time algorithm, there are three things
+to do. Let $L$ denote the bit complexity of the input.
+\begin{enumerate}
+  \item Show that we can choose $\mathcal{E}^{(0)}$ with
+    $\vol(\mathcal{E}^{(0)}) \le 2^{\mathrm{poly}(L, n)}$. This is true for
+    linear programs.
+  \item Ensure that $\delta \ge 1/\mathrm{poly}(L, n)$, for whatever
+    choice of shape of the regions $\mathcal{E}^{(t)}$ and notion of
+    center $c^{(t)}$ we make.
+  \item For the feasibility problem to be useful, show that small volume
+    means something useful. Looking ahead to linear programs: suppose that
+    $K$ is nonempty and full-dimensional, so that $\vol(K) > 0$. Then one
+    can show that $\vol(K) > 2^{-\mathrm{poly}(nL)}$. So if we set
+    $\varepsilon$ to this bound, the outcome $\vol(K) \le \varepsilon$ is
+    impossible, and hence some call to the oracle must return YES.
+\end{enumerate}
+Items 1 and 3 are taken up again at the end of this lecture. For now we
+focus on solving the feasibility problem with a good $\delta$.
+
+\subsection{Three choices of the region}\label{L25:sec:choices}
+
+\paragraph{Centroids.} A.~Y.~Levin and D.~J.~Newman~\cite{newman1965location}
+(in the 1960s) define
+$\mathcal{E}^{(t)} = \mathcal{E}^{(t-1)} \cap
+\{ x : (a^{(t-1)})^{\top} x < (a^{(t-1)})^{\top} c^{(t-1)} \}$, starting
+with a ball $\mathcal{E}^{(0)}$ that contains $K$, and let $c^{(t)}$ be
+the centroid of $\mathcal{E}^{(t)}$. This gives $\delta = \Theta(1)$
+\added{(by a theorem of Gr\"unbaum~\cite{grunbaum1960partitions}, each
+side of a hyperplane through the centroid of a convex body contains at
+least a $(n/(n+1))^n \ge 1/e$ fraction of its volume, so
+$\delta \ge 1/e$)}, but centroids are difficult to compute.
+
+\paragraph{Ellipsoids.} Khachiyan~\cite{khachiyan1980polynomial}, in 1979,
+used an idea of Shor~\cite{shor1970utilization} from 1970: let
+$\mathcal{E}^{(t)}$ be an ellipsoid that contains $\mathcal{E}^{(t-1)}
+\cap \{ x : (a^{(t-1)})^{\top} x < (a^{(t-1)})^{\top} c^{(t-1)} \}$, and
+let $c^{(t)}$ be the center of the ellipsoid. This gives
+$\delta = \Theta(1/n)$, and it was the first polynomial-time algorithm for
+linear programs. It needs control over the bit precision of the numbers
+involved, since it computes square roots, among other things.
+
+\paragraph{Simplices.} The rest of this lecture uses the simplices idea of
+B.~Yamnitsky and L.~Levin~\cite{yamnitsky1982old} from 1982: let
+$\mathcal{E}^{(t)}$ be a simplex that contains
+$\mathcal{E}^{(t-1)} \cap \{ x : (a^{(t-1)})^{\top} x < (a^{(t-1)})^{\top}
+c^{(t-1)} \}$, with $\mathcal{E}^{(0)}$ a simplex as well. Now
+$\delta = \Theta(1/n^2)$, which is worse, but square roots are no longer
+needed. Naively the bit precision of the vertices may still increase, so
+some truncation or rounding is needed; see
+Bartels~\cite{bartels2000complexity}.
+
+\subsection{The simplices method}\label{L25:sec:simplices}
+
+The name distinguishes this method from the simplex method of George
+Dantzig. Throughout this section, \added{$n \ge 2$}, and
+$K \subseteq \R^n$ is a convex compact set given by a separation oracle.
+The method starts with a simplex
+$S^0 = \operatorname{conv}(v^0_0, \dots, v^0_n)$ of positive volume that
+contains $K$, and sets $c^t$ to be the centroid of $S^t$. Each time the
+oracle answers NO, it computes a new simplex $S^{t+1}$ by shifting some of
+the vertices of $S^t$, such that
+$\vol(S^{t+1}) \le \vol(S^t) (1 - \Theta(1/n^2))$.
+
+\begin{algorithm}[Simplices method of Yamnitsky and Levin]\label{L25:alg:simplices}
+For $t = 0, 1, 2, \dots$:
+\begin{enumerate}
+  \item Let $S^t = \operatorname{conv}(v^t_0, \dots, v^t_n)$.
+  \item Let $c^t = \frac{1}{n+1} \sum_{i=0}^n v^t_i$ be its centroid, and
+    query the oracle at $c^t$. If the answer is YES, output $c^t$ and stop.
+  \item If the answer is NO, we get back $a \in \R^n$ with
+    $K \subseteq \{ x : a^{\top} x < a^{\top} c^t \}$. (Naturally $a$
+    depends on $t$; we do not write the superscript, to avoid clutter.)
+    \begin{enumerate}
+      \item Define $e(x) \coloneqq \ip{a}{c^t - x}$ for $x \in \R^n$, so
+        that $K \subseteq \{ x : e(x) > 0 \}$.
+      \item Choose $\ell \in \argmax_{i} e(v^t_i)$.
+      \item For every $i$, define
+        \[
+          d_i \coloneqq 1 - \frac{e(v^t_i)}{n^2 \, e(v^t_\ell)}
+          \qquad\text{and}\qquad
+          v^{t+1}_i \coloneqq \Bigl( 1 - \frac{1}{d_i} \Bigr) v^t_\ell
+            + \frac{1}{d_i} v^t_i
+          = v^t_\ell + \frac{v^t_i - v^t_\ell}{d_i} .
+        \]
+    \end{enumerate}
+\end{enumerate}
+\end{algorithm}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.15cm, y=1.15cm]
+  \fill[gray!22] (0.3, 3.0) -- (-0.573, 2.097) -- (0.586, 0.127) -- (2.4, 0.2) -- cycle;
+  \draw[thick] (0.3, 3.0) -- (-2.6, 0.0) -- (2.4, 0.2) -- cycle;
+  \draw[dashed, thick] (-0.189, 3.653) -- (-1.075, 0.061) -- (2.4, 0.2) -- cycle;
+  \draw[densely dotted] (-1.285, 3.308) -- (1.199, -0.916);
+  \fill (0.033, 1.067) circle (1.6pt);
+  \node[right] at (0.1, 1.12) {$c^t$};
+  \draw[->, thick] (0.033, 1.067) -- (-0.743, 0.611);
+  \node[below] at (-0.743, 0.611) {$a$};
+  \fill (0.3, 3.0) circle (1.3pt);
+  \fill (-2.6, 0.0) circle (1.3pt);
+  \fill (2.4, 0.2) circle (1.3pt);
+  \fill (-0.189, 3.653) circle (1.3pt);
+  \fill (-1.075, 0.061) circle (1.3pt);
+  \node[above right] at (0.3, 3.0) {$v_0$};
+  \node[left] at (-0.25, 3.7) {$v_0'$};
+  \node[left] at (-2.65, 0.0) {$v_1$};
+  \node[below] at (-1.075, 0.0) {$v_1'$};
+  \node[right] at (2.45, 0.2) {$v_2 = v_2' = v_\ell$};
+  \node at (1.2, 0.62) {\small $e(x) > 0$};
+\end{tikzpicture}
+\caption{One step of the simplices method in the plane ($n = 2$). The old
+simplex $S^t$ (solid) has centroid $c^t$; the oracle returns $a$, and $K$
+lies in the shaded part $S^t \cap \{ x : e(x) > 0 \}$, on the side of the
+dotted line through $c^t$ opposite to $a$. The vertex $v_\ell = v_2$
+maximizes $e$ and stays fixed; $v_0$, with $e(v_0) > 0$, moves away from
+$v_\ell$, and $v_1$, with $e(v_1) < 0$, moves toward it. The new simplex
+$S^{t+1}$ (dashed) contains the shaded region.}
+\label{L25:fig:simplex}
+\end{figure}
+
+In the analysis we write $v_0, \dots, v_n$ for the vertices of $S^t$ and
+$v'_0, \dots, v'_n$ for those of $S^{t+1}$.
+
+\begin{lemma}\label{L25:lem:observations}
+In every step with answer NO, the following hold.
+\begin{enumerate}
+  \item $e(v_\ell) > 0$.
+  \item $d_i \ge 1 - 1/n^2 > 0$ for all $i$, and $v'_\ell = v_\ell$.
+  \item If $i \ne \ell$ and $e(v_i) > 0$, that is, $v_i$ lies on the
+    same side of the hyperplane $\{ x : e(x) = 0 \}$ as $v_\ell$, then
+    $d_i < 1$, so $1/d_i > 1$ and $v_i$ moves away from $v_\ell$. If
+    $e(v_i) < 0$, that is, $v_i$ lies on the other side, where $K$ cannot be,
+    then $d_i > 1$ and $v_i$ moves closer to $v_\ell$. \added{If
+    $e(v_i) = 0$, then $d_i = 1$ and $v'_i = v_i$.}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+The map $e$ is affine, so
+$\sum_{i=0}^n e(v_i) = (n+1)\, e(c^t) = 0$. Hence
+$\max_i e(v_i) \ge 0$, and equality would force $e(v_i) = 0$ for all $i$,
+that is, all the vertices would lie on the hyperplane
+$\{ x : e(x) = 0 \}$. This is impossible, because $a \ne 0$ and the
+vertices of a simplex of positive volume do not lie on a common
+hyperplane. This proves the first part, \added{and $S^{t+1}$ again has
+positive volume by \cref{L25:lem:volume} below}. Since
+$e(v_i) \le e(v_\ell)$, we get $d_i \ge 1 - 1/n^2 \ge 3/4$, and
+$d_\ell = 1 - 1/n^2$, so $v'_\ell = v_\ell$. The third part follows from
+$v'_i - v_\ell = (v_i - v_\ell)/d_i$.
+\end{proof}
+
+We want to show two facts: the new simplex contains the part of the old
+one on the side of $K$, so that $K \subseteq S^{t+1}$, and its volume is
+smaller by a factor $1 - \Omega(1/n^2)$, which is the parameter $\delta$
+of the general approach.
+
+\begin{lemma}\label{L25:lem:contain}
+Every point $x \in S^t$ with $e(x) > 0$ lies in $S^{t+1}$. Hence
+$K \subseteq S^t$ implies $K \subseteq S^{t+1}$.
+\end{lemma}
+
+\begin{proof}
+Let $x = \sum_i \lambda_i v_i$ with $\lambda_i \ge 0$ and
+$\sum_i \lambda_i = 1$, and suppose that $e(x) > 0$. Define
+\[
+  \lambda'_i \coloneqq
+  \begin{cases}
+    \lambda_i d_i & \text{if } i \ne \ell, \\[2pt]
+    \lambda_\ell d_\ell + \dfrac{e(x)}{n^2 e(v_\ell)} & \text{if } i = \ell.
+  \end{cases}
+\]
+We show that these are convex coefficients that express $x$ in terms of
+the new vertices. First, $\lambda'_i \ge 0$, because all the terms are
+nonnegative (by \cref{L25:lem:observations}, $d_i > 0$ and
+$e(v_\ell) > 0$). Second, since $e$ is affine and
+$\sum_i \lambda_i = 1$, we have $\sum_i \lambda_i e(v_i) = e(x)$, so
+\[
+  \sum_i \lambda'_i
+  = \sum_i \lambda_i d_i + \frac{e(x)}{n^2 e(v_\ell)}
+  = \sum_i \lambda_i \Bigl( 1 - \frac{e(v_i)}{n^2 e(v_\ell)} \Bigr)
+    + \frac{e(x)}{n^2 e(v_\ell)}
+  = \sum_i \lambda_i
+    - \frac{\sum_i \lambda_i e(v_i) - e(x)}{n^2 e(v_\ell)}
+  = 1 .
+\]
+Finally, using $v'_i = (1 - 1/d_i) v_\ell + v_i / d_i$ for every $i$
+(including $i = \ell$),
+\begin{align*}
+  \sum_i \lambda'_i v'_i
+  &= \sum_i \lambda_i d_i \Bigl( \Bigl( 1 - \frac{1}{d_i} \Bigr) v_\ell
+      + \frac{v_i}{d_i} \Bigr)
+    + \frac{e(x)}{n^2 e(v_\ell)} \, v_\ell \\
+  &= v_\ell \sum_i \lambda_i (d_i - 1) + \sum_i \lambda_i v_i
+    + \frac{e(x)}{n^2 e(v_\ell)} \, v_\ell .
+\end{align*}
+Here $\sum_i \lambda_i v_i = x$, and
+$\sum_i \lambda_i (d_i - 1) = -\sum_i \lambda_i e(v_i) / (n^2 e(v_\ell))
+= -e(x) / (n^2 e(v_\ell))$ is the negative of the coefficient in the last
+term. Hence $\sum_i \lambda'_i v'_i = x$, and $x \in S^{t+1}$.
+
+For the second statement, the oracle guarantees
+$K \subseteq \{ x : e(x) > 0 \}$, so $K \subseteq S^t$ gives
+$K \subseteq S^t \cap \{ x : e(x) > 0 \} \subseteq S^{t+1}$.
+\end{proof}
+
+\begin{lemma}\label{L25:lem:volume}
+In every step with answer NO,
+\[
+  \vol(S^{t+1}) = \frac{\vol(S^t)}{\prod_{i \ne \ell} d_i}
+  \le e^{-1/(2n^2) + 1/(6n^3)} \vol(S^t)
+  \le e^{-1/(3n^2)} \vol(S^t) .
+\]
+\end{lemma}
+
+\begin{proof}
+The volume of a simplex $\operatorname{conv}(v_0, v_1, \dots, v_n)$ is
+\[
+  \frac{1}{n!} \abs[\bigg]{\det
+  \begin{pmatrix}
+    v_1 - v_0 \\ v_2 - v_0 \\ \vdots \\ v_n - v_0
+  \end{pmatrix}} ,
+\]
+\added{with the absolute value, since the determinant changes sign when
+two vertices are swapped}. For simplicity, renumber the vertices so that
+$\ell = 0$. Then $v'_0 = v_0$ and $v'_i = v_0 + (v_i - v_0)/d_i$, so
+$v'_i - v'_0 = (v_i - v_0)/d_i$, and since all $d_i > 0$,
+\[
+  \vol(S^{t+1})
+  = \frac{1}{n!} \abs[\bigg]{\det
+  \begin{pmatrix}
+    (v_1 - v_0)/d_1 \\ \vdots \\ (v_n - v_0)/d_n
+  \end{pmatrix}}
+  = \frac{\vol(S^t)}{\prod_{i \ne 0} d_i} .
+\]
+It remains to bound $\prod_{i \ne 0} d_i$ from below. By construction,
+\[
+  d_i = 1 - \frac{e(v_i)}{n^2 e(v_0)} \ge 1 - \frac{1}{n^2},
+\]
+since $e(v_0) \ge e(v_i)$. Moreover, since
+$\sum_{i=0}^n e(v_i) = (n+1)\, e(c^t) = 0$ by the definition of
+$e(x) = a^{\top}(c^t - x)$,
+\[
+  \sum_{i \ne 0} d_i
+  = \sum_{i \ne 0} \Bigl( 1 - \frac{e(v_i)}{n^2 e(v_0)} \Bigr)
+  = n - \sum_{i=0}^{n} \frac{e(v_i)}{n^2 e(v_0)}
+    + \frac{e(v_0)}{n^2 e(v_0)}
+  = n + \frac{1}{n^2} .
+\]
+So we want to minimize $\prod_{i \ne 0} d_i$ subject to
+$d_i \ge \alpha \coloneqq 1 - 1/n^2$ and
+$\sum_{i \ne 0} d_i = n + 1/n^2$. The minimum is attained when all but
+one of the $d_i$ equal $\alpha$ and the last one equals
+$n + 1/n^2 - (n-1)\alpha = 1 + 1/n$. \added{Indeed, if two of the
+numbers, $d_i$ and $d_j$, exceed $\alpha$, then replacing them by $\alpha$
+and $d_i + d_j - \alpha \ge \alpha$ keeps the sum and the constraints and
+does not increase the product, because
+$d_i d_j - \alpha (d_i + d_j - \alpha) = (d_i - \alpha)(d_j - \alpha)
+\ge 0$; after at most $n - 1$ such replacements, at most one number
+differs from $\alpha$.} Hence
+\[
+  \prod_{i \ne 0} d_i
+  \ge \Bigl( 1 - \frac{1}{n^2} \Bigr)^{n-1} \Bigl( 1 + \frac{1}{n} \Bigr)
+  = \frac{(1 - 1/n^2)^n}{1 - 1/n} .
+\]
+Taking logarithms and expanding $\ln(1 - y) = -\sum_{k \ge 1} y^k/k$
+(valid since $n \ge 2$),
+\begin{align*}
+  \ln \frac{(1 - 1/n^2)^n}{1 - 1/n}
+  &= -n \sum_{k \ge 1} \frac{1}{k n^{2k}} + \sum_{k \ge 1} \frac{1}{k n^k} \\
+  &= \Bigl( -\frac{n}{n^2} - \frac{n}{2n^4} - \frac{n}{3n^6} - \cdots \Bigr)
+    + \Bigl( \frac{1}{n} + \frac{1}{2n^2} + \frac{1}{3n^3} + \cdots \Bigr) \\
+  &\ge \frac{1}{2n^2} - \frac{1}{6n^3} .
+\end{align*}
+\added{For the last step, the terms in $1/n$ cancel, the terms in
+$1/n^2$ and $1/n^3$ give $\frac{1}{2n^2} - \frac{1}{6n^3}$, and for
+$j \ge 2$ the terms in $1/n^{2j}$ and $1/n^{2j+1}$ together give
+\[
+  \frac{1}{2j\, n^{2j}}
+  + \Bigl( \frac{1}{2j+1} - \frac{1}{j+1} \Bigr) \frac{1}{n^{2j+1}}
+  = \frac{1}{n^{2j}} \Bigl( \frac{1}{2j}
+    - \frac{j}{(2j+1)(j+1)\, n} \Bigr) \ge 0 ,
+\]
+since $(2j+1)(j+1) \ge 2 j^2$.} Hence
+$\prod_{i \ne 0} d_i \ge e^{1/(2n^2) - 1/(6n^3)}$, which gives the first
+inequality of the lemma. The second follows from
+$\frac{1}{2n^2} - \frac{1}{6n^3} - \frac{1}{3n^2}
+= \frac{n - 1}{6n^3} \ge 0$.
+\end{proof}
+
+So the volume shrinks by a factor of at most
+$e^{-1/(2n^2) + 1/(6n^3)} = 1 - \Theta(1/n^2)$ in each step; this is
+the parameter $\delta = \Theta(1/n^2)$ of the simplices method.
+
+\begin{theorem}\label{L25:thm:simplices}
+Let \added{$n \ge 2$}, let $K \subseteq \R^n$ be a convex compact set
+given by a separation oracle, let $S^0$ be a simplex of positive volume
+with $K \subseteq S^0$, and let $\varepsilon > 0$. Let $T$ be an integer
+with $T \ge 3n^2 \ln(\vol(S^0)/\varepsilon)$. Then the simplices method
+either outputs a point of $K$ within its first $T$ oracle calls, or the
+first $T$ answers are NO and $\vol(K) \le \varepsilon$.
+\end{theorem}
+
+\begin{proof}
+By \cref{L25:lem:contain} and induction on $t$, $K \subseteq S^t$ for
+every $t$ reached. If the first $T$ answers are NO, then by
+\cref{L25:lem:volume},
+$\vol(K) \le \vol(S^T) \le e^{-T/(3n^2)} \vol(S^0) \le \varepsilon$.
+This is \cref{L25:lem:scheme} with $\mathcal{E}^{(t)} = S^t$.
+\end{proof}
+
+\begin{remark}\label{L25:rem:ellipsoid}
+The same kind of ideas hold for the ellipsoid algorithm, but there one
+works with positive definite matrices that define the ellipsoids.
+\end{remark}
+
+\begin{remark}\label{L25:rem:bartels}
+The analysis above assumes exact arithmetic, and the numbers that
+describe the vertices $v^t_i$ may blow up. Bartels~\cite{bartels2000complexity}
+gives a rounding technique that enlarges the simplex slightly and obtains
+vertices with bounded precision; see his paper for the details.
+\end{remark}
+
+\subsection{Solving linear programs}\label{L25:sec:lp}
+
+The simplices method solves the feasibility problem. To use it for the
+feasibility of a linear program, with $K$ the polytope of feasible
+solutions, we use two facts for full-dimensional polytopes, which we
+state without proof (see~\cite{grotschel1988geometric}); $L$ is again the
+bit complexity of the input.
+\begin{enumerate}
+  \item If the linear program has an optimal solution, then it has one
+    with bounded bit precision, as in \cref{ch:L24}. So adding a bounding
+    box of the form $\abs{x_i} \le 2^{\mathrm{poly}(L)}$ for all $i$ does
+    no harm, and the initial simplex can be chosen with
+    $\vol(S^0) \le 2^{\mathrm{poly}(n, L)}$. \added{For instance, for
+    $R > 0$ the simplex
+    $S^0 = \operatorname{conv}(-R\one, -R\one + 2nR\, e_1, \dots,
+    -R\one + 2nR\, e_n)$, where $e_1, \dots, e_n$ are the standard unit
+    vectors, contains the box $[-R, R]^n$: for $x$ in the box, the point
+    $y = x + R\one$ has coordinates in $[0, 2R]$, so
+    $\sum_i y_i \le 2nR$. Its volume is $(2nR)^n / n!$.}
+  \item If $\vol(K) > 0$, then $\vol(K) > 2^{-\mathrm{poly}(nL)}$.
+    So it is fine to set $\varepsilon$ to this value: if all oracle calls
+    return NO, then $\vol(K) \le \varepsilon$, so $\vol(K) = 0$.
+\end{enumerate}
+With these choices, the number of iterations is
+\[
+  \frac{1}{\delta} \ln \Bigl( \frac{\vol(S^0)}{\varepsilon} \Bigr)
+  = O(n^2) \cdot \mathrm{poly}(nL) ,
+\]
+which is polynomial in the input size.

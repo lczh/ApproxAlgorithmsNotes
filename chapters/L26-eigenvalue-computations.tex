@@ -1,0 +1,495 @@
+\section{Eigenvalue Computations}\label{ch:L26}
+\chaptersource{Lecture of October 29, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+Given a symmetric matrix $A$, we want to find its top eigenpair (the
+eigenvalue of largest magnitude and an eigenvector), its top $k$
+eigenpairs, or all of them. Even when $A$ has rational entries, its
+eigenvalues may be irrational, so algorithms compute approximations that
+converge to the right answer. This lecture presents the basic iterative
+methods: power iteration, inverse iteration with shifts, and Rayleigh
+quotient iteration for a single eigenpair, and orthogonal iteration and
+its reformulation as the QR algorithm for many eigenpairs at once. We
+prove the basic properties of these methods and state the deeper
+convergence results with references; the books of Trefethen and
+Bau~\cite{trefethen1997numerical} (very readable) and of Golub and Van
+Loan~\cite{golub2013matrix} (more encyclopedic) contain the details.
+
+\subsection{The problem}\label{L26:sec:problem}
+
+\begin{example}\label{L26:ex:irrational}
+The matrix
+$A = \begin{pmatrix} 1 & 1 \\ 1 & -1 \end{pmatrix}$ has rational entries,
+but its characteristic polynomial is $\lambda^2 - 2$, so its eigenvalues
+are $\pm\sqrt{2}$.
+\end{example}
+
+We focus on symmetric matrices, for which the eigenvalues are real and
+the eigenvectors can be chosen orthonormal.
+
+\begin{fact}[Spectral theorem]\label{L26:fact:spectral}
+Every symmetric $A \in \R^{n \times n}$ can be written as
+$A = Q \Lambda Q^{\top}$, where $Q$ is an orthogonal matrix
+($QQ^{\top} = Q^{\top} Q = I$) whose columns are eigenvectors of $A$, and
+$\Lambda = \diag(\lambda_1, \dots, \lambda_n)$ holds the eigenvalues,
+which are real. (This is the Schur decomposition, which for a symmetric
+matrix is diagonal.)
+\end{fact}
+
+Throughout this lecture, $A \in \R^{n \times n}$ is symmetric, with
+eigenvalues $\lambda_1, \dots, \lambda_n$ and orthonormal eigenvectors
+$q_1, \dots, q_n$ as in \cref{L26:fact:spectral}, numbered so that
+$\abs{\lambda_1} \ge \abs{\lambda_2} \ge \dots \ge \abs{\lambda_n}$.
+
+\subsection{Power iteration}\label{L26:sec:power}
+
+\begin{algorithm}[Power iteration]\label{L26:alg:power}
+Let $v^0$ be a random unit vector, say. Repeat $v^{t+1} \leftarrow A v^t$,
+renormalizing if desired to control the length.
+\end{algorithm}
+
+Renormalizing changes only the lengths of the vectors $v^t$, not their
+directions, which are what we care about. Write
+$v^0 = \sum_{i=1}^n c_i q_i$ in the eigenbasis, with
+$c_i = \ip{v^0}{q_i}$. Then, without renormalization,
+\begin{equation}\label{L26:eq:power}
+  v^t = A^t \Bigl( \sum_i c_i q_i \Bigr)
+  = \sum_i c_i \lambda_i^{\added{t}} q_i
+  = \lambda_1^{\added{t}} \Bigl( c_1 q_1
+    + \Bigl( \frac{\lambda_2}{\lambda_1} \Bigr)^{\added{t}} c_2 q_2
+    + \dots
+    + \Bigl( \frac{\lambda_n}{\lambda_1} \Bigr)^{\added{t}} c_n q_n \Bigr).
+\end{equation}
+If $\abs{\lambda_2} < \abs{\lambda_1}$, then the terms except the first
+fade away (relatively), whereas the first term $c_1 q_1$ remains fixed up
+to the scaling by $\lambda_1^t$, so the direction of $v^t$ converges to
+that of $q_1$, provided that $c_1 \ne 0$. This happens with probability
+$1$ for a uniformly random unit vector $v^0$, since the unit vectors
+orthogonal to $q_1$ form a set of measure zero. We state this for a general
+symmetric matrix $B$, so that we can apply it to other matrices below.
+For nonzero vectors $v, u$, let $\theta(v, u) \in [0, \pi/2]$ be the angle
+between the lines spanned by $v$ and $u$, so that
+$\cos \theta(v, u) = \abs{\ip{v}{u}} / (\norm{v}_2 \norm{u}_2)$.
+
+\begin{proposition}\label{L26:prop:power}
+Let $B \in \R^{n \times n}$ be symmetric with eigenvalues
+$\beta_1, \dots, \beta_n$ and orthonormal eigenvectors $u_1, \dots, u_n$,
+where $\abs{\beta_1} > \abs{\beta_2} \ge \dots \ge \abs{\beta_n}$. Let
+$v^0 \in \R^n$ satisfy $\ip{v^0}{u_1} \ne 0$, and let $v^{t+1} = B v^t$,
+possibly rescaled by a nonzero factor. Then $v^t \ne 0$ for all $t$,
+\added{and
+\[
+  \tan \theta(v^t, u_1) \le
+  \Bigl\lvert \frac{\beta_2}{\beta_1} \Bigr\rvert^t \tan \theta(v^0, u_1) .
+\]
+In particular, $\theta(v^t, u_1) \to 0$, and}
+$\min_{s = \pm 1} \norm{v^t / \norm{v^t}_2 - s\, u_1}_2 \to 0$ as
+$t \to \infty$.
+\end{proposition}
+
+\begin{proof}
+Rescaling does not change angles, so we may assume $v^t = B^t v^0$.
+Write $v^0 = \sum_i c_i u_i$. As in \eqref{L26:eq:power},
+$v^t = \sum_i c_i \beta_i^t u_i$; its $u_1$-component $c_1 \beta_1^t$ is
+nonzero, because $c_1 \ne 0$ and $\abs{\beta_1} > \abs{\beta_2} \ge 0$.
+\added{By orthonormality,
+\[
+  \tan \theta(v^t, u_1)
+  = \frac{\bigl( \sum_{i \ge 2} c_i^2 \beta_i^{2t} \bigr)^{1/2}}
+         {\abs{c_1} \abs{\beta_1}^t}
+  \le \frac{\abs{\beta_2}^t \bigl( \sum_{i \ge 2} c_i^2 \bigr)^{1/2}}
+           {\abs{c_1} \abs{\beta_1}^t}
+  = \Bigl\lvert \frac{\beta_2}{\beta_1} \Bigr\rvert^t \tan \theta(v^0, u_1) .
+\]
+For a unit vector $w$ with $\theta = \theta(w, u_1)$, the closer of
+$\pm u_1$ is at distance $2 \sin(\theta/2) \le \theta \le \tan \theta$,
+which gives the last claim.}
+\end{proof}
+
+Since $\lambda_1^t$ may alternate in sign (when $\lambda_1 < 0$), the
+normalized vectors $v^t / \norm{v^t}_2$ converge to $q_1$ only up to sign.
+
+\subsection{Inverse iteration and shifts}\label{L26:sec:inverse}
+
+Power iteration finds the eigenvalue of largest magnitude; inverting
+$A$ finds the one of smallest magnitude. Suppose that $A$ has full
+rank. Then $A^{-1} = Q \Lambda^{-1} Q^{\top}$ has the eigenvalues
+$1/\lambda_1, \dots, 1/\lambda_n$, with the same eigenvectors. So if
+$\lambda_n$ is strictly the smallest in magnitude, that is,
+$\abs{\lambda_1} \ge \dots \ge \abs{\lambda_{n-1}} > \abs{\lambda_n} > 0$,
+then $1/\lambda_n$ is strictly the largest in magnitude, and power
+iteration is good for it.
+
+\begin{algorithm}[Inverse iteration]\label{L26:alg:inverse}
+Let $v^0$ be a random unit vector. At each step, set
+$v^{t+1} \leftarrow A^{-1} v^t$, or equivalently, solve the linear system
+$A v^{t+1} = v^t$, by Gaussian elimination (\cref{ch:L24}), for example.
+\end{algorithm}
+
+For example, if $A = LU$ with $L$ lower triangular and $U$ upper
+triangular (computed once, by Gaussian elimination), then each step
+solves $L z = v^t$ and then $U v^{t+1} = z$, both by substitution. By
+\cref{L26:prop:power} applied to $B = A^{-1}$, the direction of $v^t$
+converges to that of $q_n$ (if $\ip{v^0}{q_n} \ne 0$, which holds with
+probability $1$), \added{and the tangent of the angle shrinks by
+a factor $\abs{\lambda_n / \lambda_{n-1}}$ per step}. So if
+$\abs{\lambda_n} \ll \abs{\lambda_{n-1}}$, we get good convergence.
+
+\paragraph{Shifting.} Another idea is that the eigenvalues of
+$A - \mu I$ are $\lambda_1 - \mu, \dots, \lambda_n - \mu$, with the same
+eigenvectors. So if we have a good guess $\mu$ for some eigenvalue
+$\lambda_i$, but $\mu$ is not an eigenvalue itself, we run power
+iteration on $(A - \mu I)^{-1}$, whose eigenvalues are
+$1/(\lambda_j - \mu)$. Since $\abs{\lambda_i - \mu}$ is small, the gap
+between it and the other values $\abs{\lambda_j - \mu}$ is large, and the
+power method converges rapidly.
+
+\begin{corollary}\label{L26:cor:shift}
+Let $\mu \in \R$ and $i \in [n]$ satisfy
+$\abs{\lambda_i - \mu} < \abs{\lambda_j - \mu}$ for all $j \ne i$, with
+$\mu$ not an eigenvalue of $A$, and let $\ip{v^0}{q_i} \ne 0$. If
+$v^{t+1} = (A - \mu I)^{-1} v^t$, possibly rescaled, then the direction of
+$v^t$ converges to that of $q_i$, \added{and
+\[
+  \tan \theta(v^t, q_i) \le
+  \Bigl( \frac{\abs{\lambda_i - \mu}}{\min_{j \ne i} \abs{\lambda_j - \mu}}
+  \Bigr)^t \tan \theta(v^0, q_i) .
+\]}
+\end{corollary}
+
+\begin{proof}
+Apply \cref{L26:prop:power} to $B = (A - \mu I)^{-1}$, whose eigenvalue
+of largest magnitude, $1/(\lambda_i - \mu)$, is strictly the largest.
+\end{proof}
+
+Shifted inverse iteration is widely used, and it is numerically stable as
+well; see~\cite{trefethen1997numerical,golub2013matrix}.
+
+\subsection{Rayleigh quotient iteration}\label{L26:sec:rqi}
+
+To get an estimate $\mu$ of an eigenvalue, we use the inverse iteration
+itself, together with the Rayleigh quotient (see also
+\cref{ch:L08}).
+
+\begin{definition}\label{L26:def:rq}
+The \emph{Rayleigh quotient} of a nonzero vector $x \in \R^n$ is
+$R(x) \coloneqq \dfrac{x^{\top} A x}{x^{\top} x}$.
+\end{definition}
+
+\begin{lemma}\label{L26:lem:rqmin}
+For every nonzero $x \in \R^n$, the function
+$\lambda \mapsto \norm{(A - \lambda I) x}_2$ is minimized exactly at
+$\lambda = R(x)$.
+\end{lemma}
+
+\begin{proof}
+\added{We have
+$\norm{(A - \lambda I)x}_2^2 = \norm{Ax}_2^2 - 2 \lambda\, x^{\top} A x
++ \lambda^2\, x^{\top} x$, a quadratic function of $\lambda$ with positive
+leading coefficient, minimized exactly at
+$\lambda = x^{\top} A x / x^{\top} x$.}
+\end{proof}
+
+So if $x$ were an eigenvector, $R(x)$ would be its eigenvalue and the
+norm in \cref{L26:lem:rqmin} would be zero. If $x$ is not an eigenvector,
+the norm may be nonzero, but we can still think of $R(x)$ as an
+extension of the eigenvalue to all nonzero $x$: it gives a way to get a
+scalar from $x$.
+
+\begin{algorithm}[Rayleigh quotient iteration]\label{L26:alg:rqi}
+Let $v^{(0)}$ be a random unit vector and $\lambda^{(0)} = R(v^{(0)})$.
+For $k = 1, 2, \dots$, repeat:
+\begin{enumerate}
+\item solve $(A - \lambda^{(k-1)} I)\, x = v^{(k-1)}$ for $x$ (a step of
+  inverse iteration with shift $\lambda^{(k-1)}$);
+\item normalize: $v^{(k)} = x / \norm{x}_2$;
+\item set $\lambda^{(k)} = R(v^{(k)})$.
+\end{enumerate}
+\added{If $\lambda^{(k-1)}$ is exactly an eigenvalue, the system in step~1
+is singular, and we stop with this eigenvalue.}
+\end{algorithm}
+
+\begin{fact}[{\cite[Lecture~27]{trefethen1997numerical}}, \cite{parlett1998symmetric}]\label{L26:fact:rqi}
+For symmetric $A$, Rayleigh quotient iteration converges to an
+eigenpair for all starting vectors except a set of measure zero. When it
+converges, the convergence is ultimately cubic: if $\lambda_J$ is a
+simple eigenvalue and $v^{(0)}$ is sufficiently close to $q_J$, then
+$\min_{s = \pm 1} \norm{v^{(k+1)} - s q_J}_2
+= O\bigl( \min_{s = \pm 1} \norm{v^{(k)} - s q_J}_2^3 \bigr)$ and
+$\abs{\lambda^{(k+1)} - \lambda_J} = O(\abs{\lambda^{(k)} - \lambda_J}^3)$.
+\end{fact}
+
+We do not prove \cref{L26:fact:rqi}; cubic convergence means that the
+error drops from $\varepsilon$ to about $\varepsilon^3$ at every step. The
+following lemma makes one step of the heuristic argument below precise.
+
+\begin{lemma}\label{L26:lem:rqquad}
+\added{Let $q^*$ be a unit eigenvector of $A$ with eigenvalue
+$\lambda^*$. Then every unit vector $x$ satisfies
+\[
+  \abs{R(x) - \lambda^*} \le \norm{A - \lambda^* I}_2 \,
+  \norm{x - q^*}_2^2 .
+\]}
+\end{lemma}
+
+\begin{proof}
+\added{Let $B = A - \lambda^* I$, which is symmetric with $B q^* = 0$.
+Expanding,
+$(x - q^*)^{\top} B (x - q^*) = x^{\top} B x - 2 (q^*)^{\top} B x
++ (q^*)^{\top} B q^* = x^{\top} B x$, because
+$(q^*)^{\top} B = (B q^*)^{\top} = 0$. Since $\norm{x}_2 = 1$, we get
+$R(x) - \lambda^* = x^{\top} B x = (x - q^*)^{\top} B (x - q^*)$, whose
+absolute value is at most $\norm{B}_2 \norm{x - q^*}_2^2$.}
+\end{proof}
+
+\begin{remark}[A heuristic estimate]\label{L26:rem:cubic}
+Here is a heuristic argument for cubic convergence. Suppose that we are
+at $v^{(k)}$, that $q^*$ is a unit eigenvector, and that
+$\norm{v^{(k)} - q^*}_2 \le \varepsilon$.
+\begin{enumerate}
+\item $R$ is a smooth function on the unit sphere $S^{n-1}$, and a
+  calculation gives
+  $\nabla R(x) = \frac{2}{x^{\top} x} \bigl( A x - R(x) x \bigr)$. So
+  $\nabla R(q^*) = 0$, which suggests
+  $R(x) - R(q^*) = O(\norm{x - q^*}_2^2)$; \cref{L26:lem:rqquad} shows
+  this precisely.
+\item Let $\lambda^*$ be the corresponding eigenvalue, and assume that it
+  is simple (no repeated eigenvalues here). Then
+  $\abs{\lambda^{(k)} - \lambda^*} = O(\varepsilon^2)$.
+\item Then
+  $\norm{v^{(k+1)} - q^*}_2 \le O\bigl( \abs{\lambda^{(k)} - \lambda^*}
+  \cdot \norm{v^{(k)} - q^*}_2 \bigr) \le O(\varepsilon^2 \cdot \varepsilon)
+  = O(\varepsilon^3)$, up to the sign of $q^*$, because multiplying by
+  $(A - \lambda^{(k)} I)^{-1}$ scales the component along $q^*$ up by
+  $1 / \abs{\lambda^{(k)} - \lambda^*}$, much more than the other
+  components, and rescaling therefore shrinks the other components by a
+  factor $O(\abs{\lambda^{(k)} - \lambda^*})$. \added{\Cref{L26:cor:shift}
+  with $t = 1$ and $\mu = \lambda^{(k)}$ states this step precisely for
+  tangents of angles.}
+\end{enumerate}
+\end{remark}
+
+\subsection{The QR factorization and similar matrices}\label{L26:sec:qr}
+
+All these methods compute one eigenpair. To compute the entire
+decomposition, we use a generalization of the same idea, but first we
+recall another tool, the QR factorization. Matrix factorizations, and the
+QR algorithm of \cref{L26:sec:qralg}, appear on a well-known list of the
+top ten algorithms of the twentieth century~\cite{dongarra2000guest}.
+
+\begin{definition}\label{L26:def:qr}
+A \emph{QR factorization} of a matrix $A \in \R^{n \times r}$, with
+$n \ge r$, is a factorization $A = QR$ in which $Q \in \R^{n \times r}$
+has orthonormal columns $q_1, \dots, q_r$ and $R = (r_{ji}) \in \R^{r \times r}$
+is upper triangular:
+\[
+  \begin{pmatrix} \vert & & \vert \\ A_1 & \cdots & A_r \\ \vert & & \vert \end{pmatrix}
+  = \begin{pmatrix} \vert & \vert & & \vert \\ q_1 & q_2 & \cdots & q_r \\ \vert & \vert & & \vert \end{pmatrix}
+  \begin{pmatrix} r_{11} & r_{12} & \cdots & r_{1r} \\
+    & r_{22} & \cdots & r_{2r} \\
+    & & \ddots & \vdots \\
+    0 & & & r_{rr} \end{pmatrix} .
+\]
+So the column $A_i = \sum_{j \le i} r_{ji} q_j$ is written as a
+combination of the first $i$ columns of $Q$.
+\end{definition}
+
+\begin{fact}\label{L26:fact:qr}
+Every $A \in \R^{n \times r}$ with $n \ge r$ has a QR factorization. If
+the columns of $A$ are linearly independent, there is exactly one QR
+factorization in which $R$ has positive diagonal entries.
+\end{fact}
+
+The well-known way to compute it is Gram--Schmidt orthogonalization,
+\added{for a matrix with linearly independent columns}: for
+$i = 1, \dots, r$, let
+\[
+  q_i \coloneqq A_i - \sum_{j < i} \ip{A_i}{q_j} q_j ,
+  \quad \text{renormalized to be a unit vector.}
+\]
+Then the vectors $q_i$ are even orthonormal, and $r_{ji} = \ip{A_i}{q_j}$
+for $j < i$, while $r_{ii} > 0$ is the norm before renormalization. People
+do not use it in practice because of numerical issues; they use modified
+versions, or Householder triangularization (see the books
+\cite{trefethen1997numerical,golub2013matrix}).
+
+One other fact is very useful.
+
+\begin{lemma}\label{L26:lem:similar}
+Let $A \in \R^{n \times n}$ and let $S \in \R^{n \times n}$ be
+invertible. Then $A$ and $S^{-1} A S$ have the same eigenvalues.
+\end{lemma}
+
+\begin{proof}
+For every $x$ and $\lambda$, $Ax = \lambda x$ holds if and only if
+$(S^{-1} A S)(S^{-1} x) = \lambda (S^{-1} x)$, and $x \ne 0$ if and only if
+$S^{-1} x \ne 0$.
+\end{proof}
+
+The matrices $A$ and $S^{-1} A S$ are called \emph{similar}. So it is
+fine to replace $A$ by a similar matrix when computing eigenvalues; if
+$S$ is orthogonal, the matrix $S^{-1} A S = S^{\top} A S$ is moreover
+symmetric.
+
+\subsection{Orthogonal iteration}\label{L26:sec:orth}
+
+Back to computing several eigenvalues and eigenvectors at once, say $r$
+of them.
+
+\begin{algorithm}[Orthogonal iteration]\label{L26:alg:orth}
+Let $Q^{(0)} \in \R^{n \times r}$ have orthonormal columns. For
+$k = 1, 2, \dots$, set $Z = A Q^{(k-1)}$ and compute a QR factorization
+$Q^{(k)} R^{(k)} = Z$.
+\end{algorithm}
+
+If $r = 1$, this is power iteration with renormalization. In fact,
+consider the first columns $Q^{(0)} e_1, Q^{(1)} e_1, \dots, Q^{(k)} e_1$,
+even when $r > 1$: since $R^{(k)}$ is upper triangular,
+$A Q^{(k-1)} e_1 = Z e_1 = Q^{(k)} R^{(k)} e_1 = r^{(k)}_{11} Q^{(k)} e_1$,
+so this sequence is a run of the power method on $Q^{(0)} e_1$. The
+second column $q^{(k)}_2$ is the vector from which we remove the
+component along $q^{(k)}_1$ each time, the third column has its
+components along $q^{(k)}_1$ and $q^{(k)}_2$ removed, and so on.
+Subtracting out the higher eigenvectors prevents all columns from
+converging to $q_1$, the top eigenvector.
+
+\begin{theorem}[{\cite[Lecture~28]{trefethen1997numerical}}]\label{L26:thm:orth}
+Assume that
+$\abs{\lambda_1} > \abs{\lambda_2} > \dots > \abs{\lambda_r} >
+\abs{\lambda_{r+1}}$ \added{(the last condition is void if $r = n$, in
+which case assume $\abs{\lambda_n} > 0$)}, \added{and that every leading principal
+minor of the $r \times r$ matrix $\hat Q^{\top} Q^{(0)}$ is nonzero, where
+$\hat Q = (q_1 \cdots q_r)$}. Then orthogonal iteration converges to the
+top $r$ eigenvectors: for $j = 1, \dots, r$, the $j$-th column
+$q^{(k)}_j$ of $Q^{(k)}$ satisfies
+$\min_{s = \pm 1} \norm{q^{(k)}_j - s\, q_j}_2 \to 0$ as $k \to \infty$.
+\added{More precisely, this distance is $O(C^k)$, where
+$C = \max_{1 \le j \le r} \abs{\lambda_{j+1}} / \abs{\lambda_j} < 1$ (with
+$\lambda_{n+1} \coloneqq 0$).}
+\end{theorem}
+
+We state \cref{L26:thm:orth} without proof. The condition on
+$Q^{(0)}$ holds with probability $1$ for a random start; without it, the
+conclusion can fail, for instance if the first column of $Q^{(0)}$ is
+orthogonal to $q_1$, as \cref{L26:prop:power} suggests.
+
+\subsection{The QR algorithm}\label{L26:sec:qralg}
+
+Now take $r = n$ and $Q^{(0)} = I$ in orthogonal iteration. To compare
+two procedures, we rename the matrices of orthogonal iteration: start
+with $\underline{Q}^{(0)} = I$, and for $k \ge 1$ set
+$Z = A \underline{Q}^{(k-1)}$ and factor
+$\underline{Q}^{(k)} \underline{R}^{(k)} = Z$. This procedure can be
+rewritten as the \emph{QR algorithm}, as opposed to the QR
+factorization.
+
+\begin{algorithm}[QR algorithm]\label{L26:alg:qr}
+Set $A^{(0)} = A$. For $k \ge 1$, compute a QR factorization
+$Q^{(k)} R^{(k)} = A^{(k-1)}$ and set $A^{(k)} = R^{(k)} Q^{(k)}$.
+\end{algorithm}
+
+So we take the QR factorization of $A^{(k-1)}$, flip the two factors, and
+multiply them. Two questions are obvious. The first is whether the
+matrix $A^{(k)}$ is even similar to $A$; it is.
+
+\begin{lemma}\label{L26:lem:qrsimilar}
+For every $k \ge 1$,
+$A^{(k)} = (Q^{(k)})^{\top} A^{(k-1)} Q^{(k)}$. Hence $A^{(k)}$ is
+symmetric and similar to $A$, and has the same eigenvalues.
+\end{lemma}
+
+\begin{proof}
+Since $Q^{(k)}$ is orthogonal,
+\[
+  A^{(k)} = R^{(k)} Q^{(k)}
+  = (Q^{(k)})^{-1} Q^{(k)} R^{(k)} Q^{(k)}
+  = (Q^{(k)})^{\top} A^{(k-1)} Q^{(k)} ,
+\]
+so $A^{(k)}$ is similar to $A^{(k-1)}$, and by induction to
+$A^{(0)} = A$; \cref{L26:lem:similar} gives the eigenvalues.
+\end{proof}
+
+The second is why the QR algorithm computes the eigenvalues, and why the
+products $\overline{Q}^{(k)} \coloneqq Q^{(1)} Q^{(2)} \cdots Q^{(k)}$
+(with $\overline{Q}^{(0)} = I$) converge to the eigenvectors. The reason
+is that the QR algorithm is orthogonal iteration in disguise.
+
+\begin{theorem}[Equivalence of orthogonal iteration and the QR algorithm]\label{L26:thm:equiv}
+Assume that \added{$A$ is nonsingular and that every QR factorization in
+both procedures is normalized so that its upper triangular factor has
+positive diagonal entries}. Then for every $k \ge 0$,
+\[
+  \underline{Q}^{(k)} = \overline{Q}^{(k)}
+  \quad\text{and}\quad
+  A^{(k)} = (\underline{Q}^{(k)})^{\top} A\, \underline{Q}^{(k)} ,
+\]
+and $\underline{R}^{(k)} = R^{(k)}$ for every $k \ge 1$.
+\end{theorem}
+
+\begin{proof}
+\added{We use induction on $k$. For $k = 0$, both $\underline{Q}^{(0)}$
+and $\overline{Q}^{(0)}$ equal $I$, and $A^{(0)} = A$. Let $k \ge 1$ and
+assume the claims for $k - 1$. Since $\overline{Q}^{(k-1)}$ is orthogonal,
+the induction hypothesis gives
+$A \overline{Q}^{(k-1)} = \overline{Q}^{(k-1)} A^{(k-1)}$, and therefore
+\[
+  A \underline{Q}^{(k-1)} = \overline{Q}^{(k-1)} A^{(k-1)}
+  = \overline{Q}^{(k-1)} Q^{(k)} R^{(k)} = \overline{Q}^{(k)} R^{(k)} .
+\]
+This is a QR factorization of $Z = A \underline{Q}^{(k-1)}$ with positive
+diagonal, since $\overline{Q}^{(k)}$ is orthogonal. The matrix $Z$ is
+nonsingular, so by \cref{L26:fact:qr} this factorization is the only one
+with positive diagonal; hence $\underline{Q}^{(k)} = \overline{Q}^{(k)}$
+and $\underline{R}^{(k)} = R^{(k)}$. Finally, by
+\cref{L26:lem:qrsimilar} and the induction hypothesis,
+$A^{(k)} = (Q^{(k)})^{\top} (\overline{Q}^{(k-1)})^{\top} A\,
+\overline{Q}^{(k-1)} Q^{(k)} = (\overline{Q}^{(k)})^{\top} A\,
+\overline{Q}^{(k)}$. (The factorizations in \cref{L26:alg:qr} are unique
+too, because every $A^{(k-1)}$ is similar to $A$ and hence nonsingular.)}
+\end{proof}
+
+\begin{corollary}\label{L26:cor:qr}
+\added{Assume that $\abs{\lambda_1} > \abs{\lambda_2} > \dots >
+\abs{\lambda_n} > 0$, that every leading principal minor of the
+eigenvector matrix $Q^{\top} = (q_1 \cdots q_n)^{\top}$ is nonzero, and
+that the QR factorizations are normalized as in \cref{L26:thm:equiv}.
+Then the columns of $\overline{Q}^{(k)}$ converge to $q_1, \dots, q_n$ up
+to sign, and $A^{(k)}$ converges to
+$\Lambda = \diag(\lambda_1, \dots, \lambda_n)$.}
+\end{corollary}
+
+\begin{proof}
+\added{By \cref{L26:thm:equiv}, $\overline{Q}^{(k)} = \underline{Q}^{(k)}$
+is orthogonal iteration with $r = n$ and $Q^{(0)} = I$, so
+\cref{L26:thm:orth} applies, with $\hat Q^{\top} Q^{(0)} = Q^{\top}$:
+there are diagonal sign matrices $D_k$ with
+$\overline{Q}^{(k)} - Q D_k \to 0$. Since
+$D_k Q^{\top} A Q D_k = D_k \Lambda D_k = \Lambda$ and all these matrices
+are bounded, $A^{(k)} = (\overline{Q}^{(k)})^{\top} A\, \overline{Q}^{(k)}$
+converges to $\Lambda$.}
+\end{proof}
+
+The QR algorithm (John Francis, 1961~\cite{francis1961qr}) is called by
+Trefethen and Bau~\cite{trefethen1997numerical} one of the jewels of
+numerical analysis, and it
+was nominated as one of the top ten algorithms of the twentieth
+century~\cite{dongarra2000guest}. For more on why it works, see
+Watkins~\cite{watkins1982understanding}. To get good guarantees, however,
+one needs other ideas, such as shifts, and Householder reflections instead
+of Gram--Schmidt; without them the algorithm can be slow, or may not
+converge at all.
+
+\begin{example}\label{L26:ex:noconv}
+For $A = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix}$, the QR
+factorization with positive diagonal is $Q^{(1)} = A$, $R^{(1)} = I$, so
+$A^{(1)} = R^{(1)} Q^{(1)} = A$, and the QR algorithm never moves,
+although the eigenvalues are $\pm 1$. Here
+$\abs{\lambda_1} = \abs{\lambda_2}$, so \cref{L26:cor:qr} does not apply.
+\end{example}
+
+Still, the QR algorithm gives good results in many cases, and an
+eigenvalue algorithm does not get simpler than this to state. Much more,
+with details, is in the books \cite{trefethen1997numerical,golub2013matrix}.
+We have given few proofs of convergence, and almost no discussion of
+numerical stability or of bit precision; these raise many interesting
+and deep questions, for which Higham~\cite{higham2002accuracy} is a
+standard reference.

@@ -1,0 +1,626 @@
+\section{Introduction to Hardness of Approximation: Vertex Cover and Sparsest Cut}\label{ch:L15}
+\chaptersource{Lecture of October 4, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+Approximation algorithms show how well an NP-hard problem can be approximated
+in polynomial time; hardness of approximation shows, assuming
+$\mathrm{P} \ne \mathrm{NP}$, which approximation ratios are out of reach.
+This lecture recalls mapping
+reductions and NP-completeness, introduces gap versions of 3SAT, and takes as
+starting points the PCP theorem and H{\aa}stad's optimal $7/8$ hardness for
+3SAT. One reduction, the conflict graph, then shows that approximating
+Maximum Independent Set within $7/8 + \varepsilon$ and Minimum Vertex Cover
+within $49/48 - \delta$ is NP-hard, and we survey the stronger results known
+for Vertex Cover and Max-Cut. Finally, a reduction from Max-Cut on graphs of
+maximum degree $3$ shows that the non-uniform sparsest cut problem of
+\cref{ch:L07} is NP-hard to approximate within some constant factor $c > 1$,
+and we compare the known algorithms and hardness results for the problems of
+the course so far.
+
+\subsection{Reductions and NP-completeness}
+
+We recall the basic notions of undergraduate algorithms and complexity: the
+class $\mathrm{P}$ of languages decidable in polynomial time, the class
+$\mathrm{NP}$, and polynomial-time mapping reductions between languages, such
+as the classical reduction from 3SAT to Vertex Cover, written
+\[
+  \text{3SAT} \le_m^p \text{Vertex Cover} .
+\]
+
+Throughout this lecture, a \emph{3SAT formula} $\psi$ on the variables
+$x_1, \dots, x_n$ is a conjunction of $m \ge 1$ clauses $C_1, \dots, C_m$,
+each of which is a disjunction of \added{exactly three literals on three
+distinct variables}; a literal is a variable $x_i$ or its negation
+$\bar x_i$. An assignment gives each variable a value in $\{0, 1\}$, and 3SAT
+is the language of satisfiable 3SAT formulas.
+
+\begin{definition}[Mapping reduction]\label{L15:def:reduction}
+Let $A$ and $B$ be languages. We write $A \le_m^p B$ if there is a
+polynomial-time algorithm $R$ such that, for every input $x$,
+\[
+  x \in A \iff R(x) \in B ;
+\]
+that is, $R(x) \in B$ for every $x \in A$, and $R(x) \notin B$ for every
+$x \notin A$. The algorithm $R$ is a \emph{(polynomial-time mapping)
+reduction} from $A$ to $B$.
+\end{definition}
+
+\begin{definition}\label{L15:def:is}
+Let $G = (V, E)$ be a graph. A set $S \subseteq V$ is \emph{independent} if
+no edge of $G$ has both endpoints in $S$. We write $\operatorname{mis}(G)$ for
+the largest size of an independent set of $G$. The \emph{Maximum Independent
+Set} problem asks, given $G$, for an independent set of size
+$\operatorname{mis}(G)$, and the language $k$-Independent Set consists of the
+pairs $(G, k)$ with $\operatorname{mis}(G) \ge k$.
+\end{definition}
+
+For $A = \text{3SAT}$ and $B = k$-Independent Set, a reduction maps each
+formula $\psi$ to a pair $R(\psi) = (G, k)$ such that $G$ has an independent
+set of size at least $k$ if $\psi$ is satisfiable, and
+$\operatorname{mis}(G) < k$ if $\psi$ is unsatisfiable.
+\Cref{L15:thm:is-reduction} below gives such a reduction, with $k = m$: an
+unsatisfiable formula $\psi$ has $\mathrm{val}(\psi) \le 1 - 1/m$, so its
+graph has $\operatorname{mis}(G) \le m - 1$.
+
+\begin{proposition}\label{L15:prop:implication}
+Let $A \le_m^p B$. If there is a polynomial-time algorithm for $B$, then there
+is one for $A$. Consequently, if $\mathrm{P} \ne \mathrm{NP}$, then there is no
+polynomial-time algorithm for $k$-Independent Set.
+\end{proposition}
+
+\begin{proof}
+To decide whether $x \in A$, compute $R(x)$, whose length is polynomial in the
+length of $x$, and run the algorithm for $B$ on it; by
+\cref{L15:def:reduction} its answer is correct for $x$. For the second
+statement, if $\mathrm{P} \ne \mathrm{NP}$ then 3SAT has no polynomial-time
+algorithm, because it is NP-complete (\cref{L15:fact:cook}), and the first
+statement applied to the reduction from 3SAT to $k$-Independent Set shows that
+$k$-Independent Set has none either.
+\end{proof}
+
+\begin{fact}[Cook--Levin~{\cite{cook1971complexity}}]\label{L15:fact:cook}
+SAT is NP-complete: it lies in $\mathrm{NP}$, and $A \le_m^p \text{SAT}$ for
+every language $A \in \mathrm{NP}$. The same holds for 3SAT.
+\end{fact}
+
+The proof works at the level of machines: it encodes the computation of a
+nondeterministic polynomial-time Turing machine on a given input as a formula.
+Two lessons came out of this theorem. First, SAT served as an excellent
+starting point for reductions: to show that a problem is NP-hard, it suffices
+to reduce SAT to it. Second, most natural problems turned out either to be
+NP-complete or to have polynomial-time algorithms, so NP-completeness sorts
+them into essentially two types.
+
+\subsection{Hardness of approximation and the PCP theorem}
+
+Hardness of approximation gives a more granular picture, with many classes of
+problems. Some NP-hard problems have constant-factor approximation
+algorithms, some have $O(\log n)$-approximations, and some only
+$n^{\varepsilon}$-approximations; for others one studies the whole curve of
+pairs $(c, s)$ for which instances of value at least $c$ can be told apart
+from instances of value at most $s$, or bicriteria approximations. To prove
+such results we need two things: a good starting point, and reductions that
+preserve approximation.
+
+\begin{definition}\label{L15:def:gap}
+For a 3SAT formula $\psi$ with $m$ clauses, $\mathrm{val}(\psi)$ is the
+largest fraction of the clauses of $\psi$ that an assignment satisfies. For
+$0 \le s < c \le 1$, the \emph{$(c, s)$-3SAT} problem is: given a formula
+$\psi$ with $\mathrm{val}(\psi) \ge c$ or $\mathrm{val}(\psi) \le s$, decide
+which of the two holds. We say that $(c, s)$-3SAT is \emph{NP-hard} if there
+is a polynomial-time algorithm $R$, mapping 3SAT formulas to 3SAT formulas,
+such that $\mathrm{val}(R(\psi)) \ge c$ for every satisfiable $\psi$ and
+$\mathrm{val}(R(\psi)) \le s$ for every unsatisfiable $\psi$.
+\end{definition}
+
+This is the $c$-vs-$s$ decision problem of \cref{ch:L01} for Max 3SAT, except
+that the second case allows $\mathrm{val}(\psi) = s$. If $(c, s)$-3SAT is
+NP-hard, then a polynomial-time algorithm for it would decide 3SAT, through
+$R$, and hence $\mathrm{P} = \mathrm{NP}$ by \cref{L15:fact:cook}. For a
+maximization problem with optimum $\mathrm{OPT}$, a \emph{$\rho$-approximation}
+($\rho \le 1$) outputs a solution of value at least
+$\rho \cdot \mathrm{OPT}$, and for a minimization problem
+($\rho \ge 1$) a solution of value at most $\rho \cdot \mathrm{OPT}$, as in
+\cref{ch:L01}. We say that \emph{approximating a problem within $\rho$ is
+NP-hard} if a polynomial-time $\rho$-approximation algorithm for it would imply
+$\mathrm{P} = \mathrm{NP}$.
+
+\begin{theorem}[PCP theorem; Arora, Lund, Motwani, Sudan and Szegedy, and Arora and Safra~{\cite{arora1998proof,arora1998probabilistic}}]\label{L15:thm:pcp}
+There is a constant $s < 1$ such that $(1, s)$-3SAT is NP-hard. Equivalently,
+there is a polynomial-time algorithm $R$ such that $R(\psi)$ is satisfiable
+for every satisfiable 3SAT formula $\psi$, and no assignment satisfies more
+than an $s$ fraction of the clauses of $R(\psi)$ for every unsatisfiable
+$\psi$.
+\end{theorem}
+
+\added{The constant $s$ that the original proofs give is very close to $1$. It
+cannot be smaller than $7/8$: by \cref{L15:prop:random} below, every 3SAT
+formula has value at least $7/8$, while $R$ maps each unsatisfiable formula to
+a formula of value at most $s$, and unsatisfiable formulas exist, such as the
+conjunction of the eight clauses on $x_1, x_2, x_3$.} The PCP theorem led to a
+huge number of new hardness of approximation results; see the lecture notes of Guruswami and
+O'Donnell~\cite{guruswami2005pcp} for its proof and Moshkovitz's
+survey~\cite{moshkovitz2012tale} for its story. It raises two questions:
+whether one can prove a better hardness result, that is, NP-hardness of
+$(1, s)$-3SAT for a smaller $s$, and whether some polynomial-time algorithm
+matches it. Raz's parallel repetition theorem~\cite{raz1998parallel} yields strong hardness of
+approximation for the label cover problem (\cref{ch:L03}), and from it
+H{\aa}stad~\cite{hastad2001some} proved optimal inapproximability results for
+3SAT, 3XOR, $k$-SAT and other problems.
+
+\begin{theorem}[H{\aa}stad~{\cite{hastad2001some}}]\label{L15:thm:hastad}
+For every $\varepsilon \in (0, 1/8)$, $(1, 7/8 + \varepsilon)$-3SAT is
+NP-hard.
+\end{theorem}
+
+We state this theorem without proof. The threshold $7/8$ is optimal because of
+the random assignment.
+
+\begin{proposition}\label{L15:prop:random}
+Let $\psi$ be a 3SAT formula with $m$ clauses. A uniformly random assignment
+satisfies each clause of $\psi$ with probability exactly $7/8$, and hence
+satisfies $7m/8$ clauses in expectation. In particular,
+$\mathrm{val}(\psi) \ge 7/8$. \added{Moreover, an assignment satisfying at
+least $7m/8$ clauses can be found in deterministic polynomial time.}
+\end{proposition}
+
+\begin{proof}
+A clause is unsatisfied exactly when its three literals are all false. Its
+three variables are distinct, so they receive independent uniform values, and
+this happens with probability $(1/2)^3 = 1/8$. Linearity of expectation gives
+$7m/8$ satisfied clauses in expectation, so some assignment satisfies at least
+$7m/8$ clauses.
+\added{To find one, we use the method of conditional expectations. For a
+partial assignment $a$ to $x_1, \dots, x_i$, let $f(a)$ be the expected number
+of satisfied clauses when the remaining variables are set uniformly at random.
+A clause contributes $1$ to $f(a)$ if $a$ makes one of its literals true, $0$
+if $a$ makes all three literals false, and $1 - 2^{-k}$ otherwise, where $k$ is
+the number of its literals on unset variables; hence $f(a)$ is computable in
+polynomial time. Since $f(a)$ is the average of $f(a, x_{i+1} = 0)$ and
+$f(a, x_{i+1} = 1)$, one of these is at least $f(a)$. Setting
+$x_1, \dots, x_n$ one at a time to the better value never decreases $f$, which
+starts at $7m/8$, so the final assignment satisfies at least $7m/8$ clauses.}
+\end{proof}
+
+Thus the threshold $7/8$ in \cref{L15:thm:hastad} cannot be lowered, and the
+algorithm of \cref{L15:prop:random} is a $7/8$-approximation for Max 3SAT,
+while by \cref{L15:thm:hastad} approximating Max 3SAT within
+$7/8 + \varepsilon$ is NP-hard for every $\varepsilon \in (0, 1/8)$, by the
+argument of \cref{L15:cor:mis} below.
+\added{The 3XOR problem is similar: its instances are systems of linear equations
+$x_i + x_j + x_k \equiv b \pmod 2$ on three distinct variables each, a random
+assignment satisfies each equation with probability $1/2$, and
+H{\aa}stad~\cite{hastad2001some} proved that for every $\varepsilon \in (0, 1/4)$ it is
+NP-hard to tell instances in which a $1 - \varepsilon$ fraction of the
+equations can be satisfied from instances in which at most a
+$1/2 + \varepsilon$ fraction can.}
+
+\subsection{Independent set and vertex cover}
+
+We now start from \cref{L15:thm:hastad} and prove hardness of approximation,
+first for Maximum Independent Set and then, using it, for Minimum Vertex
+Cover.
+
+\begin{theorem}\label{L15:thm:is-reduction}
+There is a polynomial-time algorithm that takes as input a 3SAT formula $\psi$
+on $n$ variables with $m$ clauses and outputs a graph $G$ on $7m$ vertices such
+that the following hold.
+\begin{enumerate}
+  \item If $\psi$ is satisfiable, then $G$ has an independent set of size $m$.
+  \item For every $s \in [0, 1]$, if $\mathrm{val}(\psi) \le s$, then every
+    independent set of $G$ has size at most $s m$. In particular, for every
+    $\varepsilon \in (0, 1/8)$, if
+    $\mathrm{val}(\psi) \le 7/8 + \varepsilon$, then every independent set of
+    $G$ has size at most $(7/8 + \varepsilon) m$.
+\end{enumerate}
+\end{theorem}
+
+The graph is the conflict graph of $\psi$. For a clause $C$, let
+$\mathrm{var}(C)$ be its set of three variables. A \emph{local assignment} to
+$C$ is a map $\alpha \colon \mathrm{var}(C) \to \{0, 1\}$; it \emph{satisfies}
+$C$ if it makes at least one literal of $C$ true. Every clause, for instance
+$x_i \lor \bar x_j \lor x_k$, has exactly $7$ satisfying local assignments:
+of the $8$ local assignments, only the one making all three literals false
+fails. Two local assignments $\alpha$ to $C$ and $\alpha'$ to $C'$
+\emph{conflict} if $\alpha(x) \ne \alpha'(x)$ for some variable
+$x \in \mathrm{var}(C) \cap \mathrm{var}(C')$.
+
+\begin{definition}[Conflict graph]\label{L15:def:conflict}
+Let $\psi$ be a 3SAT formula with clauses $C_1, \dots, C_m$. Its
+\emph{conflict graph} $G_\psi$ has a vertex $(j, \alpha)$ for every
+$j \in [m]$ and every local assignment $\alpha$ to $C_j$ that satisfies $C_j$.
+Two distinct vertices $(j, \alpha)$ and $(j', \alpha')$ are adjacent if
+$j = j'$, or if $j \ne j'$ and $\alpha$ and $\alpha'$ conflict.
+\end{definition}
+
+Thus the $7$ vertices of each clause form a clique, and vertices of different
+clauses are adjacent when their local assignments disagree on a shared
+variable. The graph has $7m$ vertices, and it can be built in time polynomial
+in $m$ by checking each of the fewer than $(7m)^2$ pairs of vertices.
+
+\begin{claim}[Completeness]\label{L15:clm:is-complete}
+If $\psi$ has a satisfying assignment $x$, then $G_\psi$ has an independent
+set of size $m$.
+\end{claim}
+
+\begin{proof}
+For each $j \in [m]$, let $x_{C_j}$ be the local assignment to $C_j$ induced
+by $x$, that is, the restriction of $x$ to $\mathrm{var}(C_j)$. It satisfies
+$C_j$ because $x$ does, so $(j, x_{C_j})$ is a vertex. Let $S$ consist of these
+$m$ vertices. They belong to distinct clauses, and any two of them are
+restrictions of the same assignment $x$, so $x_{C_j}$ does not conflict with
+$x_{C_{j'}}$ for any $j'$. Hence $S$ is an independent set of size $m$.
+\end{proof}
+
+\begin{claim}[Soundness]\label{L15:clm:is-sound}
+Let $s \in [0, 1]$. If $G_\psi$ has an independent set $S$ of size at least
+$s m$, then some assignment satisfies at least an $s$ fraction of the clauses
+of $\psi$.
+\end{claim}
+
+\begin{proof}
+For each $j$, the vertices $(j, \cdot)$ form a clique, so $S$ contains at most
+one of them. Let $J$ be the set of indices $j$ for which $S$ contains a vertex
+$(j, \alpha_j)$; then $|J| = |S|$. Since $S$ is independent, the local
+assignments $\alpha_j$ with $j \in J$ pairwise do not conflict: every variable
+that lies in $\mathrm{var}(C_j)$ for some $j \in J$ receives the same value
+from all of them. Let $x$ give each such variable this common value and every
+other variable the value $0$. Then $x$ agrees with $\alpha_j$ on
+$\mathrm{var}(C_j)$ for every $j \in J$, so $x$ satisfies every clause $C_j$
+with $j \in J$. These are $|S| \ge s m$ clauses.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L15:thm:is-reduction}]
+The algorithm outputs $G = G_\psi$, which has $7m$ vertices and is computed in
+polynomial time. Part~1 is \cref{L15:clm:is-complete}. For part~2, suppose
+that $\mathrm{val}(\psi) \le s$ and that $S$ is an independent set of $G$.
+By \cref{L15:clm:is-sound} applied with $|S|/m$ in place of $s$, some
+assignment satisfies at least $|S|$ clauses, so
+$|S| \le \mathrm{val}(\psi) \cdot m \le s m$.
+\end{proof}
+
+\begin{corollary}\label{L15:cor:mis}
+For every $\varepsilon \in (0, 1/8)$, approximating Maximum Independent Set
+within $7/8 + \varepsilon$ is NP-hard.
+\end{corollary}
+
+\begin{proof}
+Suppose that a polynomial-time algorithm $A$ outputs, on every graph $G$, an
+independent set of size at least $(7/8 + \varepsilon)\operatorname{mis}(G)$,
+and let $\varepsilon' = \varepsilon / 2$. Given an instance $\psi$ of
+$(1, 7/8 + \varepsilon')$-3SAT with $m$ clauses, we build $G = G_\psi$, run
+$A$ on it, and answer that $\mathrm{val}(\psi) = 1$ if and only if the output
+has more than $(7/8 + \varepsilon') m$ vertices. If $\psi$ is satisfiable,
+then $\operatorname{mis}(G) \ge m$ by \cref{L15:thm:is-reduction}, so the
+output has at least $(7/8 + \varepsilon) m > (7/8 + \varepsilon') m$ vertices.
+If $\mathrm{val}(\psi) \le 7/8 + \varepsilon'$, then every independent set of
+$G$ has at most $(7/8 + \varepsilon') m$ vertices. So $(1, 7/8 +
+\varepsilon')$-3SAT is solved in polynomial time, and $\mathrm{P} = \mathrm{NP}$
+by \cref{L15:thm:hastad}.
+\end{proof}
+
+\begin{definition}\label{L15:def:vc}
+Let $G = (V, E)$ be a graph with $n$ vertices and $m$ edges. A set
+$S \subseteq V$ is a \emph{vertex cover} if it covers every edge, that is,
+$S \cap \{i, j\} \ne \emptyset$ for every $\{i, j\} \in E$. We write
+$\operatorname{vc}(G)$ for the smallest size of a vertex cover, and the
+\emph{Minimum Vertex Cover} problem asks for a vertex cover of size
+$\operatorname{vc}(G)$.
+\end{definition}
+
+\begin{lemma}\label{L15:lem:vc-is}
+A set $S \subseteq V$ is a vertex cover of $G$ if and only if $V \setminus S$
+is an independent set of $G$. Thus $\operatorname{vc}(G) = n -
+\operatorname{mis}(G)$.
+\end{lemma}
+
+\begin{proof}
+Both conditions say that no edge has both endpoints in $V \setminus S$. Taking
+complements therefore matches vertex covers of size $k$ with independent sets
+of size $n - k$, and the smallest cover corresponds to the largest independent
+set.
+\end{proof}
+
+\begin{corollary}\label{L15:cor:vc}
+For every $\delta \in (0, 1/48)$, approximating Minimum Vertex Cover within
+$49/48 - \delta$ is NP-hard. In particular, approximating Minimum Vertex Cover
+within $1.02$ is NP-hard.
+\end{corollary}
+
+\begin{proof}
+We use the same reduction $\psi \mapsto G = G_\psi$ as for independent set;
+$G$ has $7m$ vertices. Let $\varepsilon \in (0, 1/8)$. If $\psi$ has a
+satisfying assignment, then $G$ has an independent set of size at least $m$,
+so $\operatorname{vc}(G) \le 7m - m = 6m$ by \cref{L15:lem:vc-is}. If no
+assignment satisfies more than a $7/8 + \varepsilon$ fraction of the clauses
+of $\psi$, then every independent set of $G$ has size at most
+$(7/8 + \varepsilon) m$, so
+$\operatorname{vc}(G) \ge 7m - (7/8 + \varepsilon) m = 6m + \frac18 m -
+\varepsilon m$. The ratio of the two thresholds is
+\[
+  \frac{6m + \frac18 m - \varepsilon m}{6m}
+  = \frac{49}{48} - \frac{\varepsilon}{6} .
+\]
+Now let $\delta \in (0, 1/48)$, apply the above with
+$\varepsilon = 3\delta \in (0, 1/16)$, and suppose that a polynomial-time algorithm $A$
+outputs, on every graph $G$, a vertex cover of size at most
+$(49/48 - \delta)\operatorname{vc}(G)$. Given an instance $\psi$ of
+$(1, 7/8 + \varepsilon)$-3SAT, we run $A$ on $G_\psi$ and answer that $\psi$
+is satisfiable if and only if the output has fewer than
+$(6 + \frac18 - \varepsilon) m$ vertices. If $\psi$ is satisfiable, the output
+has at most
+\[
+  \Bigl(\frac{49}{48} - \delta\Bigr) 6m
+  < \Bigl(\frac{49}{48} - \frac{\delta}{2}\Bigr) 6m
+  = \Bigl(6 + \frac18 - \varepsilon\Bigr) m
+\]
+vertices. If $\mathrm{val}(\psi) \le 7/8 + \varepsilon$, every vertex cover has
+at least $(6 + \frac18 - \varepsilon) m$ vertices. So $A$ solves
+$(1, 7/8 + \varepsilon)$-3SAT, and $\mathrm{P} = \mathrm{NP}$ by
+\cref{L15:thm:hastad}. \added{Finally, $49/48 = 1.0208\ldots > 1.02$, so a
+polynomial-time $1.02$-approximation would be a
+$(49/48 - \delta)$-approximation for $\delta = 49/48 - 1.02$, and the second
+statement follows.}
+\end{proof}
+
+Using other constraint satisfaction problems in place of 3SAT as the starting
+point improves the factor $1.02$ to $1.16$~\cite{hastad2001some}. Stronger
+results are known.
+
+\begin{fact}\label{L15:fact:vc}
+The following hold.
+\begin{enumerate}
+  \item (Dinur and Safra~\cite{dinur2005hardness}.) Approximating Minimum
+    Vertex Cover within $1.34$ is NP-hard. The proof requires some heavy
+    lifting.
+  \item (Khot, Minzer and Safra, and Dinur, Khot, Kindler, Minzer and
+    Safra~\cite{khot2017independent,dinur2018non,khot2018pseudorandom}.) For
+    every $\varepsilon > 0$, approximating Minimum Vertex Cover within
+    $\sqrt{2} - \varepsilon$ is NP-hard. This follows from the proof of the
+    2-to-2 Games Conjecture.
+\end{enumerate}
+\end{fact}
+
+\subsection{Max-Cut}
+
+Recall from \cref{ch:L04} that $\operatorname{maxcut}(G)$ is the largest
+fraction of the edges of a graph $G$ that a cut $(S, \bar S)$ separates, and
+that the Goemans--Williamson algorithm~\cite{goemans1995improved} is an
+$\alpha_{\mathrm{GW}}$-approximation with $\alpha_{\mathrm{GW}} \approx 0.878$.
+
+\begin{theorem}[H{\aa}stad~{\cite{hastad2001some}}; Trevisan, Sorkin, Sudan and Williamson~{\cite{trevisan2000gadgets}}]\label{L15:thm:maxcut-hard}
+For every $\varepsilon > 0$, approximating Max-Cut within
+$\added{16/17} + \varepsilon$ is NP-hard. Here $16/17 = 0.9411\ldots$.
+\end{theorem}
+
+The proof, which we omit, is a reduction from 3XOR: each equation is replaced
+by a small graph, a gadget whose vertices can be labeled by the points of a
+hypercube, found by Trevisan, Sorkin, Sudan and
+Williamson~\cite{trevisan2000gadgets}. Max-Cut remains hard even on graphs of
+bounded degree.
+
+\begin{fact}[Alimonti and Kann~{\cite{alimonti2000some}}]\label{L15:fact:ak}
+There is a constant $\varepsilon_0 \in (0, 1)$ such that approximating Max-Cut
+within $1 - \varepsilon_0$ on graphs whose vertices all have degree at most $3$
+is NP-hard.
+\end{fact}
+
+\subsection{Non-uniform sparsest cut}
+
+We use the sparsest cut problem with general demands of \cref{ch:L07}. An
+instance is a graph $H = (V_H, E_H)$ with capacities $c_e \ge 0$ on its edges
+and demands $D_{ij} = D_{ji} \ge 0$ on the pairs of distinct vertices, not all
+zero. For $S \subseteq V_H$, $\operatorname{cap}(S, \bar S)$ is the total
+capacity of the edges with exactly one endpoint in $S$, and
+$\operatorname{dem}(S, \bar S) = \sum_{i \in S,\, j \in \bar S} D_{ij}$. A cut
+$(S, \bar S)$ with $\operatorname{dem}(S, \bar S) > 0$ has \emph{sparsity}
+\[
+  \Phi(S) = \frac{\operatorname{cap}(S, \bar S)}{\operatorname{dem}(S, \bar S)} ,
+\]
+and $\Phi^*(H)$ is the minimum of $\Phi(S)$ over all such cuts. Since
+$\operatorname{cap}$ and $\operatorname{dem}$ are symmetric,
+$\Phi(S) = \Phi(V_H \setminus S)$. A $\rho$-approximation algorithm, with
+$\rho \ge 1$, outputs a cut $S$ with $\operatorname{dem}(S, \bar S) > 0$ and
+$\Phi(S) \le \rho \, \Phi^*(H)$.
+
+\begin{theorem}\label{L15:thm:sc}
+There is a constant $c > 1$ such that approximating the non-uniform sparsest
+cut problem within $c$ is NP-hard. \added{More precisely, with
+$\varepsilon_0$ as in \cref{L15:fact:ak}, this holds for every
+$c \in [1, 1 + \varepsilon_0/18)$.}
+\end{theorem}
+
+The proof is a reduction from Max-Cut. Let $G = (V_G, E_G)$ be an instance of
+Max-Cut with $n = |V_G|$ vertices and $m = |E_G| \ge 1$ edges.
+
+\begin{definition}\label{L15:def:H}
+The \emph{sparsest cut instance} $H$ of $G$ has vertex set
+$V_H = V_G \cup \{s, t\}$, where $s$ and $t$ are two new vertices, a special
+source and sink. Its edges are $\{s, v\}$ and $\{t, v\}$ for every
+$v \in V_G$, each of capacity $1$. The demands are $D_{uv} = 1$ for every edge
+$\{u, v\} \in E_G$ and $D_{st} = 6m$, and all other demands are $0$
+(\cref{L15:fig:H}).
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    vtx/.style={circle, fill, inner sep=1.4pt},
+    capedge/.style={thin},
+    demedge/.style={thick, dashed}]
+  \draw (4,0) ellipse (1.6 and 1.35);
+  \node at (4,-1.75) {$V_G$};
+  \node[vtx, label=left:$s$]  (s) at (0,0) {};
+  \node[vtx, label=right:$t$] (t) at (8,0) {};
+  \node[vtx] (a) at (3.3, 0.65) {};
+  \node[vtx] (b) at (4.7, 0.65) {};
+  \node[vtx] (c) at (4.7,-0.65) {};
+  \node[vtx] (d) at (3.3,-0.65) {};
+  \foreach \v in {a,b,c,d} {
+    \draw[capedge] (s) -- (\v);
+    \draw[capedge] (t) -- (\v);
+  }
+  \draw[demedge] (a) -- node[above] {$1$} (b);
+  \draw[demedge] (b) -- (c);
+  \draw[demedge] (c) -- (d);
+  \draw[demedge] (d) -- (a);
+  \draw[demedge] (a) -- (c);
+  \draw[demedge] (s) .. controls (1.5,2.6) and (6.5,2.6) .. node[above] {$6m$} (t);
+\end{tikzpicture}
+\caption{The sparsest cut instance $H$ of \cref{L15:def:H}, for a graph $G$ on
+four vertices. Solid lines are the edges of $H$, each of capacity $1$. Dashed
+lines are the pairs with nonzero demand: the edges of $G$, with demand $1$
+each, and the pair $\{s, t\}$, with demand $6m$.}
+\label{L15:fig:H}
+\end{figure}
+
+The instance $H$ has $n + 2$ vertices, $2n$ edges and $m + 1$ pairs with
+nonzero demand, so it is computed from $G$ in polynomial time. For
+$\gamma \in [1/2, 1]$ we set
+\[
+  \tau(\gamma) = \frac{n}{6m + \gamma m} .
+\]
+
+\begin{lemma}[Completeness]\label{L15:lem:sc-complete}
+If $\operatorname{maxcut}(G) \ge \gamma$, then $H$ has a cut of sparsity
+\added{at most} $\tau(\gamma)$.
+\end{lemma}
+
+\begin{proof}
+Let $S \subseteq V_G$ be an optimal max-cut of $G$, so that
+$|E_G(S, V_G \setminus S)| \ge \gamma m$, and consider the cut defined by
+$S' = \{s\} \cup S$ in $H$. For every $v \in V_G$, exactly one of the edges
+$\{s, v\}$ and $\{t, v\}$ crosses the cut: the first if $v \notin S$, and the
+second if $v \in S$. Hence $\operatorname{cap}(S', \bar S') = n$. The demand
+pairs separated by the cut are $\{s, t\}$ and the edges of
+$E_G(S, V_G \setminus S)$, so the separated demand is
+$6m + |E_G(S, V_G \setminus S)| \mathrel{\added{\ge}} 6m + \gamma m$.
+Therefore
+\[
+  \Phi(S') = \frac{n}{6m + |E_G(S, V_G \setminus S)|}
+  \mathrel{\added{\le}} \frac{n}{6m + \gamma m} = \tau(\gamma) . \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Soundness]\label{L15:lem:sc-sound}
+Suppose that every vertex of $G$ has degree at most $3$ \added{and that $G$ has
+no isolated vertices}. Let $\gamma \in [1/2, 1]$ and
+$\varepsilon \in (0, 1)$. If $\operatorname{maxcut}(G) \le (1 - \varepsilon)
+\gamma$, then every cut of $H$ has sparsity at least
+$(1 + \varepsilon/18) \, \tau(\gamma)$.
+\added{More precisely, if a cut $S'$ of $H$ with
+$\operatorname{dem}(S', \bar S') > 0$ has
+$\Phi(S') < (1 + \varepsilon/18) \, \tau(\gamma)$, then $S'$ separates $s$
+from $t$, and the vertices of $G$ on the side of $s$ form a set $S$ with
+$|E_G(S, V_G \setminus S)| > (1 - \varepsilon) \gamma m$.}
+\end{lemma}
+
+The first statement follows from the second, since under its hypothesis no
+cut of $G$ separates more than $(1 - \varepsilon) \gamma m$ edges.
+
+\begin{proof}
+Let $S'$ be a cut of $H$ with $\operatorname{dem}(S', \bar S') > 0$. We
+distinguish two cases.
+
+\emph{Case 1: $S'$ separates $s$ from $t$.} Since $\Phi(S') =
+\Phi(V_H \setminus S')$, we may assume that $s \in S'$. As in the proof of
+\cref{L15:lem:sc-complete}, $\operatorname{cap}(S', \bar S') = n$, and with
+$S = S' \cap V_G$ the separated demand is $6m + |E_G(S, V_G \setminus S)|$.
+Suppose that $|E_G(S, V_G \setminus S)| \le (1 - \varepsilon) \gamma m$. Then
+\begin{align*}
+  \Phi(S') &\ge \frac{n}{6m + (1 - \varepsilon) \gamma m}
+   = \added{\frac{n}{(1 - \varepsilon)(6m + \gamma m) + 6 \varepsilon m}} \\
+  &\added{= \frac{\tau(\gamma)}{1 - \varepsilon \gamma / (6 + \gamma)}}
+   \added{\ge \Bigl(1 + \frac{\varepsilon \gamma}{6 + \gamma}\Bigr) \tau(\gamma)}
+   \added{\ge \Bigl(1 + \frac{\varepsilon}{13}\Bigr) \tau(\gamma)}
+   \ge \Bigl(1 + \frac{\varepsilon}{18}\Bigr) \tau(\gamma) .
+\end{align*}
+\added{The second inequality is $1/(1 - y) \ge 1 + y$ for $y \in [0, 1)$, and
+the third holds because $\gamma / (6 + \gamma)$ is increasing in $\gamma$ and
+equals $1/13$ at $\gamma = 1/2$.} Hence, if $\Phi(S') < (1 + \varepsilon/18)
+\tau(\gamma)$, then $|E_G(S, V_G \setminus S)| > (1 - \varepsilon) \gamma m$.
+
+\emph{Case 2: $s$ and $t$ lie on the same side.} Replacing $S'$ by its
+complement if necessary, we may assume that $s, t \notin S'$, so that
+$\emptyset \ne S' \subseteq V_G$. The edges of $H$ that cross the cut are
+$\{s, v\}$ and $\{t, v\}$ for $v \in S'$, so
+$\operatorname{cap}(S', \bar S') = 2 |S'|$. The separated demand is the number
+of edges of $G$ with exactly one endpoint in $S'$, which is at most the sum of
+the degrees of the vertices of $S'$; since all degrees are at most $3$, it is
+at most $3 |S'|$. Hence $\Phi(S') \ge 2/3$. On the other hand, $G$ has no
+isolated vertices, so $2m = \sum_{v \in V_G} \deg(v) \ge n$, that is,
+$m \ge n/2$; together with $\gamma \ge 1/2$ this gives
+\[
+  \tau(\gamma) = \frac{n}{6m + \gamma m}
+  \le \added{\frac{2}{6 + \gamma} \le \frac{4}{13}} .
+\]
+Therefore
+\[
+  \Phi(S') \ge \frac23 = \added{\frac{13}{6} \cdot \frac{4}{13}
+  \ge \frac{13}{6} \, \tau(\gamma)}
+  \ge \Bigl(1 + \frac{\varepsilon}{18}\Bigr) \tau(\gamma) ,
+\]
+because $1 + \varepsilon/18 < 19/18 < 13/6$. So a cut with
+$\Phi(S') < (1 + \varepsilon/18) \tau(\gamma)$ falls under Case 1, which
+proves both statements.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L15:thm:sc}]
+\added{Let $c \in [1, 1 + \varepsilon_0/18)$, and suppose that a
+polynomial-time algorithm $A$ outputs, on every instance of the non-uniform
+sparsest cut problem, a cut of sparsity at most $c$ times the optimum. We
+build a polynomial-time $(1 - \varepsilon_0)$-approximation for Max-Cut on
+graphs of maximum degree $3$, which implies $\mathrm{P} = \mathrm{NP}$ by
+\cref{L15:fact:ak}.
+
+Let $G$ be such a graph. Deleting its isolated vertices changes neither $m$
+nor the number of edges that any cut separates, and a cut of the smaller graph
+extends to $G$ by placing the deleted vertices on either side; if $m = 0$,
+every cut is optimal. So we may assume that $m \ge 1$ and that $G$ has no
+isolated vertices. We build $H$ as in \cref{L15:def:H}, run $A$ on it to get a
+cut $S'$, and output the set $S$ of vertices of $G$ on the side of $s$. Let
+$\gamma = \operatorname{maxcut}(G)$. A uniformly random set separates each
+edge with probability $1/2$, so $\gamma \ge 1/2$ (\cref{ch:L04}). By
+\cref{L15:lem:sc-complete}, $\Phi^*(H) \le \tau(\gamma)$, so
+\[
+  \Phi(S') \le c \, \tau(\gamma) < \Bigl(1 + \frac{\varepsilon_0}{18}\Bigr)
+  \tau(\gamma) .
+\]
+By \cref{L15:lem:sc-sound} with $\varepsilon = \varepsilon_0$, the cut $S'$
+separates $s$ from $t$, and
+$|E_G(S, V_G \setminus S)| > (1 - \varepsilon_0) \gamma m =
+(1 - \varepsilon_0) \operatorname{maxcut}(G) \cdot m$, as required.}
+\end{proof}
+
+\subsection{What is known}
+
+The following table compares the best known approximation ratio with a ratio
+within which approximation is NP-hard, for every $\varepsilon > 0$ where
+$\varepsilon$ appears (\cref{L15:thm:maxcut-hard,L15:fact:vc,L15:thm:sc}). For
+Max-Cut the ratios are at most $1$, and for the other problems at least
+$1$.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Problem & Algorithm & NP-hardness \\
+  \midrule
+  Max-Cut & $\alpha_{\mathrm{GW}} = 0.878\ldots$
+    \cite{goemans1995improved} & $\added{16/17} + \varepsilon$, with
+    $\added{16/17 = 0.941\ldots}$ \\
+  Vertex Cover & $2$ & $\sqrt{2} - \varepsilon$, with
+    $\sqrt{2} = 1.414\ldots$ \\
+  Sparsest Cut (non-uniform) & $O(\sqrt{\log n} \, \log \log n)$
+    \added{\cite{arora2008euclidean}} & some $c > 1$ (\cref{L15:thm:sc}) \\
+  Sparsest Cut (uniform) & $O(\sqrt{\log n})$ \cite{arora2009expander}
+    & none known \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+The uniform sparsest cut algorithm is the Arora--Rao--Vazirani algorithm of
+\cref{ch:L10,ch:L11}, and the non-uniform bound
+\added{is due to Arora, Lee and Naor, who build on the same semidefinite
+program and structure theorem}. For some problems, such as 3SAT and 3XOR, the
+hardness of approximation is optimal: it matches the guarantee of the random
+assignment (\cref{L15:thm:hastad,L15:prop:random}). For the problems in the
+table, the algorithms and the hardness results are still far apart.

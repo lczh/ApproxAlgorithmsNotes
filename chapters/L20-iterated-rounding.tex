@@ -1,0 +1,374 @@
+\section{Iterated Rounding}\label{ch:L20}
+\chaptersource{Lecture of October 15, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+A vertex of an $n$-dimensional linear program is determined by $n$
+linearly independent constraints that are tight at it. Counting these
+constraints often shows that a vertex has an integral coordinate, or that
+some constraint can be dropped at little cost; fixing that coordinate or
+dropping that constraint, solving again and repeating is called
+\emph{iterated rounding}. This lecture applies such rank-based arguments
+three times: to prove the Beck--Fiala theorem on the discrepancy of set
+systems, to pack bins with $k$ types of items using at most $k - 1$ bins
+more than the optimum, and to approximate the generalized assignment
+problem of \cref{ch:L19}, now with assignment costs, within a factor of
+$3$ in the makespan. Chapter~11 of~\cite{williamson2011design} and the
+monograph of Lau, Ravi and Singh~\cite{lau2011iterative} treat iterated
+rounding in depth.
+
+\subsection{Vertices and tight constraints}\label{L20:sec:rank}
+
+Let $A \in \R^{m \times n}$ have rows $a_1^{\top}, \dots, a_m^{\top}$, let
+$b \in \R^m$, and let $P = \{ x \in \R^n : Ax \ge b \}$. A point of $P$ is
+a \emph{vertex} (or \emph{extreme point}, or \emph{basic solution}) if it
+is not a convex combination of two other points of $P$. Equality
+constraints are allowed; each counts as two inequalities.
+
+\begin{fact}\label{L20:fact:vertex}
+A point $x^* \in P$ is a vertex of $P$ if and only if there are $n$ rows
+$a_{i_1}^{\top}, \dots, a_{i_n}^{\top}$ of $A$ that are linearly
+independent and tight at $x^*$, that is, $a_{i_k}^{\top} x^* = b_{i_k}$
+for $k = 1, \dots, n$. If $P$ is nonempty and contains no line (for
+example, if $P$ is bounded or $P \subseteq \R^n_{\ge 0}$), then $P$ has a
+vertex, and every linear function that is bounded below on $P$ attains
+its minimum over $P$ at a vertex; such a vertex can be computed in
+polynomial time.
+\end{fact}
+
+So if $x^*$ is a vertex solution of $\min \{ c^{\top} x : Ax \ge b \}$,
+we can use the $n$ tight, linearly independent constraints to argue what
+$x^*$ looks like.
+
+\subsection{The Beck--Fiala theorem}\label{L20:sec:bf}
+
+Suppose that we have a universe $U = [n]$ of $n$ elements and $m$ sets
+$S_1, \dots, S_m \subseteq U$ over these elements, and that each element
+belongs to at most $k$ of the sets. We want to color the elements red and
+blue so that every set is nearly balanced. Formally, a \emph{coloring} is
+a map $\chi \colon U \to \{-1, +1\}$, with
+$\chi(S) \coloneqq \sum_{e \in S} \chi(e)$ (the number of red elements
+of $S$ minus the number of blue ones), and its \emph{discrepancy} is
+\[
+  \operatorname{disc}(\chi) \coloneqq \max_{i \in [m]} \abs{\chi(S_i)} .
+\]
+
+\begin{theorem}[Beck and Fiala~{\cite{beck1981integer}}]\label{L20:thm:bf}
+Let $S_1, \dots, S_m \subseteq [n]$ be sets such that every element of
+$[n]$ belongs to at most $k$ of them, \added{where $k \ge 1$}. Then there
+is a coloring $\chi \colon [n] \to \{-1, +1\}$ with
+$\operatorname{disc}(\chi) \le 2k - 1$, and it can be found in polynomial
+time.
+\end{theorem}
+
+We write an LP relaxation. Let $a_i \in \{0, 1\}^n$ be the incidence
+vector of $S_i$, and let $A \in \{0, 1\}^{m \times n}$ be the matrix with
+rows $a_1^{\top}, \dots, a_m^{\top}$; every column of $A$ has at most $k$
+ones. We would love to have $Ax = 0$ with $x \in \{-1, 1\}^n$, which is a
+coloring of discrepancy zero. The LP relaxation is $Ax = 0$,
+$-1 \le x_j \le 1$ for all $j$: it has $n$ variables and $m + n$
+constraints. Consider a basic solution $x$; among its $n$ tight,
+linearly independent constraints, if any is of the form $x_j = -1$ or
+$x_j = 1$, we fix that coordinate. To keep track, let $F \subseteq [n]$ be
+the set of fixed variables, with fixed values $\hat x_j \in \{-1, 1\}$ for
+$j \in F$, and let $M \subseteq [m]$ be the set of constraints still in
+play. They define the system
+\begin{equation}\label{L20:eq:bf}
+  \sum_{j \notin F} a_{ij} x_j = - \sum_{j \in F} a_{ij} \hat x_j
+    \quad \text{for all } i \in M,
+  \qquad
+  -1 \le x_j \le 1 \quad \text{for all } j \in [n] \setminus F,
+\end{equation}
+in the variables $x_j$, $j \in [n] \setminus F$. Its solution set is a
+bounded polytope.
+
+\begin{algorithm}\label{L20:alg:bf}
+Start with $F \leftarrow \emptyset$ and $M \leftarrow [m]$. While
+$F \ne [n]$, repeat the following.
+\begin{enumerate}
+\item Find a vertex $x$ of the polytope \eqref{L20:eq:bf}.
+\item If $x_j \in \{-1, 1\}$ for some $j \notin F$, then for every such
+  $j$ set $\hat x_j \leftarrow x_j$ and add $j$ to $F$. This gives a new
+  system with fewer variables.
+\item Otherwise, choose $i \in M$ such that $S_i$ has at most $k$
+  elements outside $F$, drop its constraint, and remove $i$ from $M$.
+  This gives a new system with fewer constraints.
+\end{enumerate}
+Output the coloring $\chi(j) \coloneqq \hat x_j$.
+\end{algorithm}
+
+\begin{lemma}\label{L20:lem:bfprogress}
+At every iteration of \cref{L20:alg:bf}, the polytope \eqref{L20:eq:bf}
+is nonempty, and if step~2 does not apply, then a set $i$ as in step~3
+exists.
+\end{lemma}
+
+\begin{proof}
+Initially $x = 0$ is a solution. In step~2 the vertex $x$, restricted to
+the variables that remain free, solves the new system, because the fixed
+values move to the right-hand side unchanged; in step~3, dropping a
+constraint keeps $x$ feasible. So the system stays feasible, and being
+bounded, it has a vertex.
+
+Suppose that step~2 does not apply, and let $n' = n - \abs{F} \ge 1$ be
+the number of free variables. By \cref{L20:fact:vertex}, the vertex $x$
+has $n'$ linearly independent tight constraints. None of them is of the
+form $x_j = \pm 1$, so they are $n'$ of the equations of
+\eqref{L20:eq:bf}, say $a_{i_1}, \dots, a_{i_{n'}}$ restricted to the free
+columns: $A_{1:n'} x = b$ for the square submatrix $A_{1:n'}$ formed by
+these rows and the free columns, with $b$ the right-hand side, whatever it
+is. The matrix $A_{1:n'}$ has at most $k$ ones per column, by the
+property of the set system, and it is square, so it has at most $kn'$
+ones in its $n'$ rows. Hence some row has at most $k$ ones, which means
+that the corresponding set $S_i$ has at most $k$ elements outside $F$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{L20:thm:bf}]
+Each iteration of \cref{L20:alg:bf} adds an element to $F$ or removes a
+set from $M$, so the algorithm stops after at most $n + m$ iterations, by
+\cref{L20:lem:bfprogress}, and each iteration solves one LP.
+
+Consider a set $S_i$. If $i$ is still in $M$ at the end, then
+$\chi(S_i) = 0$ by its constraint. Otherwise, $i$ was removed from $M$ in
+step~3 of some iteration, with vertex $x$ and fixed set $F$. At that
+moment $\sum_{j \in S_i \cap F} \hat x_j + \sum_{j \in S_i \setminus F} x_j = 0$,
+so the discrepancy of $S_i$ is $0$ if the values $x_j$ do not change
+later. But they may change: each of the at most $k$ elements
+$j \in S_i \setminus F$ has $x_j \in (-1, 1)$, since step~2 did not
+apply, and its final color $\chi(j) \in \{-1, 1\}$ differs from $x_j$ by
+less than $2$ (from, say, $-1 + \varepsilon$ to $+1$), while the
+elements of $S_i \cap F$ keep their values. Hence
+\[
+  \abs{\chi(S_i)}
+  = \Bigl\lvert \sum_{j \in S_i \setminus F} \bigl( \chi(j) - x_j \bigr)
+    \Bigr\rvert
+  < 2k .
+\]
+Since $\chi(S_i)$ is an integer, $\abs{\chi(S_i)} \le 2k - 1$.
+\end{proof}
+
+\begin{remark}\label{L20:rem:bfopen}
+Improving the bound to $(2 - \varepsilon) k$ for a constant
+$\varepsilon > 0$ was an open problem as of 2021. The best bound depending
+on $k$ alone was $2k - \log^* k$ for large $k$, due to
+Bukh~\cite{bukh2016improvement}, and Beck and Fiala conjectured that the
+discrepancy is $O(\sqrt{k})$.
+\end{remark}
+
+This idea, using the fact that a vertex of an $n$-dimensional LP has $n$
+tight, linearly independent constraints, so that the tight submatrix
+$A_I$ with $A_I x = b_I$ and $\abs{I} = n$ has rank $n$, is called a
+\emph{rank argument}. Rank arguments often give algorithms of the same
+type as \cref{L20:alg:bf}, which are called \emph{iterative} or
+\emph{iterated rounding}.
+
+\subsection{Bin packing with few item types}\label{L20:sec:binpacking}
+
+\begin{definition}\label{L20:def:binpacking}
+In \emph{bin packing with $k$ item types}, \added{where $k \ge 1$}, we are given sizes
+$s_1, \dots, s_k \in \added{(0, 1]}$ and multiplicities
+$n_1, \dots, n_k \in \Z_{\ge 0}$: there are $n_i$ copies of an item of
+size $s_i$. The goal is to find the smallest number of bins of size $1$
+such that all items can be packed into them; we write $\mathrm{OPT}$ for
+this number. A \emph{pattern} is a configuration of items that fits into
+a bin, written as a vector $X_p = (a_1, \dots, a_k)$ of nonnegative
+integers, where $a_i$ is the number of copies of item $i$ in the pattern,
+such that $\sum_i a_i s_i \le 1$. Let $\mathcal{P}$ be the set of
+patterns and $N = \abs{\mathcal{P}}$.
+\end{definition}
+
+\added{Since every $s_i > 0$, each pattern has $a_i \le 1/s_i$, so $N$ is
+finite.} We want to choose, for each pattern $p$, the number $x_p$ of bins
+packed according to $p$. This gives the LP
+\begin{equation}\label{L20:eq:config}
+\begin{aligned}
+  \text{minimize}\quad & \sum_{p \in \mathcal{P}} x_p \\
+  \text{subject to}\quad & \sum_{p \in \mathcal{P}} x_p X_p \ge
+    \begin{pmatrix} n_1 \\ \vdots \\ n_k \end{pmatrix}, \\
+  & x_p \ge 0 \quad \text{for all } p \in \mathcal{P} .
+\end{aligned}
+\end{equation}
+A packing into $b$ bins gives a solution of value $b$ (each bin follows
+some pattern), so its optimal value $\mathrm{LP}$ satisfies
+$\mathrm{LP} \le \mathrm{OPT}$. Conversely, an integral solution $x$ packs
+all items into $\sum_p x_p$ bins: the bins provide at least $n_i$ slots
+for items of type $i$, and unused slots stay empty.
+
+\begin{lemma}\label{L20:lem:config}
+Every basic solution of \eqref{L20:eq:config} has at most $k$ nonzero
+coordinates.
+\end{lemma}
+
+\begin{proof}
+The LP has $N$ variables and $k + N$ constraints. By
+\cref{L20:fact:vertex}, a basic solution has $N$ linearly independent
+tight constraints. At most $k$ of them are covering constraints, so at
+least $N - k$ of them are nonnegativity constraints $x_p \ge 0$. Hence at
+least $N - k$ of the variables are $0$.
+\end{proof}
+
+\begin{theorem}\label{L20:thm:binpacking}
+Given a basic optimal solution $x$ of \eqref{L20:eq:config}, rounding each
+$x_p$ up to $\lceil x_p \rceil$ packs all items into at most
+$\lceil \mathrm{LP} + (k - 1) \rceil \le \mathrm{OPT} + k - 1$ bins.
+\end{theorem}
+
+\begin{proof}
+The rounded vector is integral and still satisfies the covering
+constraints, so it is a packing. By \cref{L20:lem:config}, at most $k$
+coordinates are fractional, and rounding each of them up adds less than
+$1$, so the packing opens at most $\mathrm{LP} + k$ bins, and in fact
+fewer if some coordinate is fractional. In that case the number of bins
+is an integer smaller than $\mathrm{LP} + k$, hence at most
+$\lceil \mathrm{LP} + k \rceil - 1 = \lceil \mathrm{LP} + (k - 1) \rceil$.
+If no coordinate is fractional, the number of bins is
+$\mathrm{LP} \le \lceil \mathrm{LP} + (k - 1) \rceil$, since $k \ge 1$.
+Finally, $\mathrm{LP} \le \mathrm{OPT}$ and $\mathrm{OPT}$ is an integer,
+so $\lceil \mathrm{LP} + (k - 1) \rceil \le \mathrm{OPT} + k - 1$.
+\end{proof}
+
+How to solve \eqref{L20:eq:config}, which has one variable per pattern,
+is a separate matter that we do not discuss; the standard method is
+column generation~\cite{gilmore1961linear}. It can indeed be solved, and a
+basic optimal solution found, which by \cref{L20:thm:binpacking} gives a
+solution with at most $\mathrm{OPT} + (k - 1)$ bins.
+
+\subsection{The generalized assignment problem with costs}\label{L20:sec:gap}
+
+Our third example is scheduling on unrelated machines again
+(\cref{ch:L19}), but now we add assignment costs; this is the
+generalized assignment problem. We are given jobs $J$, machines $[m]$,
+sizes $p_{ij} \ge 0$ and costs $c_{ij}$ for job $j$ on machine $i$, and a
+target $T$ for the load. As in \cref{ch:L19}, an assignment of makespan at
+most $T$ never puts job $j$ on machine $i$ if $p_{ij} > T$, so we work
+with the set of \emph{permissible edges}
+$E \coloneqq \{ ij : p_{ij} \le T \}$ of the bipartite graph between
+machines and jobs. For a job $j$, let $\delta(j) \subseteq E$ be the set of
+edges at $j$, and write $x(\delta(j)) = \sum_{e \in \delta(j)} x_e$. With
+budgets $T_i$ (initially $T_i = T$ for every $i$) and a set
+$M \subseteq [m]$ of machines whose load constraints are in play
+(initially $M = [m]$), consider the LP
+\begin{equation}\label{L20:eq:gap}
+\begin{aligned}
+  \text{minimize}\quad & \sum_{ij \in E} c_{ij} x_{ij} \\
+  \text{subject to}\quad & x(\delta(j)) = 1 && \text{for all } j \in J, \\
+  & \sum_{j : ij \in E} p_{ij} x_{ij} \le T_i && \text{for all } i \in M, \\
+  & x \in [0, 1]^E .
+\end{aligned}
+\end{equation}
+The indicator vector of any assignment of makespan at most $T$ is a
+solution of the initial LP, so its optimal value $\mathrm{LP}(T)$ is at
+most the cost of every such assignment.
+
+\begin{algorithm}\label{L20:alg:gap}
+Start with $F \leftarrow \emptyset$ (the fixed assignments), $J$ the set
+of all jobs, $M \leftarrow [m]$, $T_i \leftarrow T$ for all $i$, and $E$
+the set of permissible edges. While $J \ne \emptyset$, compute a basic
+optimal solution $x$ of \eqref{L20:eq:gap} and do the first of the
+following that applies.
+\begin{enumerate}
+\item If some edge $e \in E$ has $x_e = 0$, drop it:
+  $E \leftarrow E \setminus \{e\}$.
+\item Else, if some edge $ij \in E$ has $x_{ij} = 1$, assign $j$ to
+  machine $i$ and fix this value: $F \leftarrow F \cup \{ j \to i \}$,
+  $T_i \leftarrow T_i - p_{ij}$, $J \leftarrow J \setminus \{j\}$ and
+  $E \leftarrow E \setminus \{ij\}$.
+\item Else, if some machine $i \in M$ has at most $2$ edges of $E$
+  incident to it, remove its load constraint: $M \leftarrow M \setminus \{i\}$.
+\end{enumerate}
+Then resolve the LP and repeat.
+\end{algorithm}
+
+In step~2 no edge has value $0$, and $x(\delta(j)) = 1$ with $x_{ij} = 1$,
+so $ij$ is the only edge at $j$; hence every edge of $E$ always joins a
+job of $J$ to a machine. Each round that finds an $x_e \in \{0, 1\}$ or a
+machine of degree at most $2$ in $M$ makes progress: it removes an edge, a
+job or a load constraint.
+
+\begin{lemma}\label{L20:lem:gapinv}
+If the initial LP is feasible, then the LP \eqref{L20:eq:gap} stays
+feasible throughout \cref{L20:alg:gap}, and the cost of the fixed
+assignments plus the optimal value of the current LP never increases.
+\added{In particular, if the algorithm assigns all jobs, the total cost of
+the assignment is at most $\mathrm{LP}(T)$.}
+\end{lemma}
+
+\begin{proof}
+Let $x$ be the current basic optimal solution. After step~1 or step~3,
+$x$ (restricted to the remaining edges) is still feasible, with the same
+cost. After step~2, the restriction of $x$ to $E \setminus \{ij\}$ is
+feasible for the new LP: the jobs other than $j$ are unaffected, and if
+$i \in M$, its load constraint holds because
+$\sum_{j' \ne j} p_{ij'} x_{ij'} \le T_i - p_{ij}$. Its cost is the old
+optimal value minus $c_{ij}$, while the fixed cost grows by $c_{ij}$.
+\added{When $J = \emptyset$, the LP has value $0$, so the fixed cost is at
+most the initial optimal value $\mathrm{LP}(T)$.}
+\end{proof}
+
+\begin{lemma}\label{L20:lem:gapprogress}
+If $J \ne \emptyset$, the LP is feasible and $x$ is a basic solution of
+\eqref{L20:eq:gap}, then $x_e \in \{0, 1\}$ for some $e \in E$, or some
+machine of $M$ has at most $2$ edges of $E$ incident to it. Hence
+\cref{L20:alg:gap} always makes progress.
+\end{lemma}
+
+\begin{proof}
+Suppose not. For a vertex $v$, let $d_E(v)$ be its degree, the number of
+edges of $E$ incident to it. None of the constraints $0 \le x_e \le 1$ is
+tight, so by \cref{L20:fact:vertex} there are $\abs{E}$ tight, linearly
+independent constraints given by the jobs of some $J' \subseteq J$ and the
+machines of some $M' \subseteq M$, with $\abs{J'} + \abs{M'} = \abs{E}$.
+Every job $j \in J$ has $d_E(j) \ge 2$, because $x(\delta(j)) = 1$ and
+every $x_e < 1$; every machine $i \in M$ has $d_E(i) \ge 3 \ge 2$. Every
+edge has exactly one endpoint in $J$ and at most one in $M$. Now
+\[
+  \abs{J'} + \abs{M'} = \abs{E}
+  \ge \frac{\sum_{j \in J} d_E(j) + \sum_{i \in M} d_E(i)}{2}
+  \ge \abs{J} + \abs{M} \ge \abs{J'} + \abs{M'},
+\]
+where the middle inequality holds because all degrees are at least $2$.
+So all these inequalities are tight, which means:
+\begin{enumerate}
+\item[(a)] all edges are incident to machines in $M$, and none to
+  machines whose constraints were dropped;
+\item[(b)] all machines in $M$ and all jobs in $J$ have degree exactly
+  $2$;
+\item[(c)] $J' = J$ and $M' = M$.
+\end{enumerate}
+So the assignment graph has degree $2$ on both sides:
+$d_E(j) = d_E(i) = 2$ for all $i \in M$ and $j \in J$. But
+$d_E(i) \ge 3$ for every $i \in M$, so $M = \emptyset$; and by (a) the
+jobs of $J \ne \emptyset$, which have degree $2$, cannot go to machines
+outside $M$. This is a contradiction.
+\end{proof}
+
+\begin{theorem}\label{L20:thm:gap}
+If the initial LP \eqref{L20:eq:gap} is feasible, then \cref{L20:alg:gap}
+terminates after at most $\abs{E} + \abs{J} + m$ iterations and assigns
+all jobs, so that every machine has load at most $3T$ \added{and the
+total cost is at most $\mathrm{LP}(T)$, which is at most the cost of every
+assignment of makespan at most $T$}.
+\end{theorem}
+
+\begin{proof}
+By \cref{L20:lem:gapinv,L20:lem:gapprogress}, every iteration removes an
+edge, a job or a load constraint, so the algorithm terminates, with
+$J = \emptyset$. Fix a machine $i$. Until its constraint is dropped, the
+jobs fixed to $i$ have total size $T - T_i \le T$, because the load
+constraint, with $x \ge 0$, keeps $T_i \ge 0$. If the constraint is
+never dropped, the load of $i$ is at most $T$. Otherwise, at the moment
+it is dropped, at most $2$ edges of $E$ are incident to $i$, and $E$ only
+shrinks afterward, so at most $2$ extra jobs are assigned to $i$ later;
+each has $p_{ij} \le T$ because $ij$ is permissible. Hence the load of
+$i$ is at most $T + 2T = 3T$. The cost bound is \cref{L20:lem:gapinv}.
+\end{proof}
+
+This $3$-approximation of the makespan is slightly worse than the factor
+$2$ of \cref{ch:L19}. One can do better by slightly more careful
+arguments; we leave the details to the book of Lau, Ravi and
+Singh~\cite{lau2011iterative}.
+
+Iterated rounding is a very powerful idea. For example, for survivable
+network design, Jain~\cite{jain2001factor} gives an extremely elegant
+$2$-approximation: he shows that every basic solution of the LP has an
+edge of value at least $1/2$, takes that edge and recurses. The book of
+Lau, Ravi and Singh~\cite{lau2011iterative} contains many more elegant
+ideas.

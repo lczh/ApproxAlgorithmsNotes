@@ -1,0 +1,606 @@
+\section{The Unique Games Conjecture and Boolean Fourier Analysis}\label{ch:L16}
+\chaptersource{Lecture of October 6, 2021, by Pravesh K.~Kothari. Based on the lecturer's handwritten notes.}
+
+This lecture introduces the Unique Games Conjecture of Khot, which asserts
+that it is NP-hard to tell nearly satisfiable systems of linear equations
+modulo a large prime, with two variables per equation, from systems in which
+only a small fraction of the equations can be satisfied. Assuming it, Khot,
+Kindler, Mossel and O'Donnell proved that it is NP-hard to approximate
+Max-Cut better than the Goemans--Williamson algorithm of
+\cref{ch:L04} does; this lecture and \cref{ch:L17,ch:L18} develop the proof. The
+reduction is built from gadgets, as in \cref{ch:L15}, and the gadget for
+Max-Cut is the hypercube graph of \cref{ch:L05}, whose cuts are functions on
+the Boolean cube. To analyze such functions we develop the basics of their
+Fourier analysis: the expansion in the basis of parity functions, Parseval's
+identity, the influence of a variable, and low-degree influences, with the
+lemma that a bounded function has only a few variables of large low-degree
+influence.
+
+\subsection{The problem and the conjecture}
+
+The Unique Games Conjecture posits that a natural approximation problem is
+NP-hard. Together with $\mathrm{P} \ne \mathrm{NP}$, it implies that this
+problem has no polynomial-time algorithm, a hypothesis that in turn implies
+$\mathrm{P} \ne \mathrm{NP}$; in this sense it strengthens the hypothesis
+$\mathrm{P} \ne \mathrm{NP}$. Its truth is not known. If it holds, it yields
+optimal hardness of approximation results for many problems, among them
+Max-Cut~\cite{khot2007optimal} and Vertex Cover~\cite{khot2008vertex}. Around
+it has grown a rich theory that connects hardness of approximation, the
+design of algorithms based on semidefinite programs, and methods from the
+analysis of Boolean functions and from geometry.
+
+\begin{definition}\label{L16:def:max2lin}
+Let $p$ be a prime, and let $\mathbb{F}_p = \{0, 1, \dots, p-1\}$ be the field
+of integers modulo $p$. An instance $I$ of \emph{Max-2-Lin$(p)$} consists of
+variables $x_1, \dots, x_n$ with values in $\mathbb{F}_p$ and a list of
+$m \ge 1$ equations, each of the form
+\[
+  x_i + x_j = b \pmod p , \qquad \text{with } i \ne j \text{ and }
+  b \in \mathbb{F}_p .
+\]
+An assignment $x \in \mathbb{F}_p^n$ \emph{satisfies} an equation if the
+equation holds at $x$. The \emph{value} $\mathrm{val}(I)$ is the largest
+fraction of the equations of $I$ that an assignment satisfies.
+\end{definition}
+
+In the name, $p$ is the size of the field and $2$ is the number of variables
+in each equation. The goal is to find an assignment that satisfies as large a
+fraction of the equations as possible. A uniformly random assignment
+satisfies a $1/p$ fraction of the equations in expectation: whatever the
+value of $x_i$, exactly one of the $p$ values of $x_j$ satisfies
+$x_i + x_j = b$, so each equation holds with probability exactly $1/p$. In
+particular, $\mathrm{val}(I) \ge 1/p$ for every instance $I$. Satisfiable
+instances, on the other hand, are easy.
+
+\begin{theorem}\label{L16:thm:gauss}
+There is a polynomial-time algorithm that, given an instance of
+Max-2-Lin$(p)$ of value $1$, finds an assignment that satisfies all of its
+equations.
+\end{theorem}
+
+\begin{proof}
+An instance is a system of $m$ linear equations in $n$ unknowns over the field
+$\mathbb{F}_p$, and value $1$ means that the system has a solution. Gaussian
+elimination over $\mathbb{F}_p$ finds a solution of a solvable linear system
+with $O(mn \min(m, n))$ arithmetic operations in $\mathbb{F}_p$, each of which
+takes time polynomial in $\log p$.
+\end{proof}
+
+The conjecture asserts that the problem becomes hard as soon as a small
+fraction of the equations cannot be satisfied. We state it with the gap
+problems of \cref{ch:L15}.
+
+\begin{definition}\label{L16:def:gap}
+Let $p$ be a prime and $0 \le s < c \le 1$. The
+\emph{$(c, s)$-Max-2-Lin$(p)$} problem is: given an instance $I$ of
+Max-2-Lin$(p)$ with $\mathrm{val}(I) \ge c$ or $\mathrm{val}(I) \le s$, decide
+which of the two holds. As in \cref{ch:L15}, we say that it is
+\emph{NP-hard} if there is a polynomial-time algorithm $R$, mapping 3SAT
+formulas to instances of Max-2-Lin$(p)$, such that
+$\mathrm{val}(R(\psi)) \ge c$ for every satisfiable $\psi$ and
+$\mathrm{val}(R(\psi)) \le s$ for every unsatisfiable $\psi$.
+\end{definition}
+
+\begin{conjecture}[Unique Games Conjecture~{\cite{khot2002power}}]\label{L16:def:ugc}
+For every
+$\varepsilon$ with $0 < \varepsilon < 1/2$ there is $p_0$ such that for every
+prime $p \ge p_0$, the $(1 - \varepsilon, \varepsilon)$-Max-2-Lin$(p)$ problem
+is NP-hard.
+\end{conjecture}
+
+In words, assuming the conjecture, for every small $\varepsilon > 0$ and every
+large prime $p$, no polynomial-time algorithm that is given an instance of
+Max-2-Lin$(p)$ of value at least $1 - \varepsilon$ finds an assignment
+satisfying more than an $\varepsilon$ fraction of its equations, unless
+$\mathrm{P} = \mathrm{NP}$. Indeed, such an algorithm would decide the
+$(1 - \varepsilon, \varepsilon)$ problem, because on an instance of value at
+most $\varepsilon$ no assignment satisfies more than an $\varepsilon$ fraction
+of the equations.
+
+\begin{remark}\label{L16:rem:ug}
+\added{Khot~\cite{khot2002power} formulated the conjecture for \emph{unique
+games}. A unique game with \emph{alphabet size} $k$ has variables with values
+in a set $\Sigma$ of size $k$ and a list of constraints on pairs of variables,
+each of the form $x_j = \pi(x_i)$ for a bijection
+$\pi \colon \Sigma \to \Sigma$; its value is the largest fraction of the
+constraints that an assignment satisfies. An equation $x_i + x_j = b$ is such
+a constraint, with $\pi(a) = b - a$, so an instance of Max-2-Lin$(p)$ is a
+unique game with alphabet size $p$. Khot, Kindler, Mossel and
+O'Donnell~\cite{khot2007optimal} showed that Khot's conjecture is equivalent
+to the following statement: for every $\varepsilon > 0$ and all large $q$, it
+is NP-hard to distinguish systems of equations of the form
+$x_i - x_j = b \pmod q$ of value at least $1 - \varepsilon$ from those of value
+at most $\varepsilon$. Such a system $I$ reduces to a system $I'$ of equations
+of the form used here, with
+$\mathrm{val}(I) \le \mathrm{val}(I') \le 2 \, \mathrm{val}(I)$: give every
+variable $x_i$ two copies $x_i^+$ and $x_i^-$, standing for $x_i$ and
+$-x_i$, and replace each equation $x_i - x_j = b$ by the two equations
+$x_i^+ + x_j^- = b$ and $x_j^+ + x_i^- = -b$. An assignment $x$ of $I$ gives
+the assignment $x_i^+ = x_i$, $x_i^- = -x_i$ of $I'$, which satisfies both
+copies of every equation that $x$ satisfies. Conversely, given an assignment
+of $I'$, set each $x_i$ to the value of $x_i^+$ or to minus the value of
+$x_i^-$, with probability $1/2$ each, independently. Each satisfied equation
+of $I'$ then yields a satisfied equation of $I$ with probability at least
+$1/4$, through disjoint events for the two copies, so the expected number of
+satisfied equations of $I$ is at least a quarter of the number of satisfied
+equations of $I'$, which has twice as many equations. Hence the formulation above is
+equivalent to Khot's.}
+\end{remark}
+
+The best polynomial-time algorithm known is due to Charikar,
+Ma\-ka\-ry\-chev and Ma\-ka\-ry\-chev~\cite{charikar2006near}. Given a
+unique game with alphabet size $k$ and value at least $1 - \varepsilon$, it
+finds an assignment of value at least $1 - O(\sqrt{\varepsilon \log k})$.
+The loss depends on the alphabet size $k$.
+\added{In particular, for fixed $\varepsilon$ the guarantee exceeds
+$\varepsilon$ only when $\log k = O(1/\varepsilon)$, so the algorithm does not
+contradict the conjecture, which concerns large $p$.}
+
+Unique games can also be solved faster than by brute-force search over all
+$k^n$ assignments. \added{Arora, Barak and
+Steurer~\cite{arora2015subexponential} gave, for an absolute constant $c$ and
+every $0 < \varepsilon < 1$, an algorithm that runs in time
+$\exp(k n^{\varepsilon})$ and, given a unique game with alphabet size $k$ on
+$n$ variables of value at least $1 - \varepsilon^c$, outputs an assignment of
+value at least $1 - \varepsilon$.} For fixed $\varepsilon$ the running time is
+subexponential in $n$, and, unlike the previous guarantee, the value of the
+output does not depend on the alphabet size.
+
+There is much further work, on both algorithms and lower bounds. One of the
+most important lower bounds, proved in 2018, is the following.
+
+\begin{theorem}[2-to-2 theorem~{\cite{khot2017independent,dinur2018towards,dinur2018non,khot2018pseudorandom}}]\label{L16:thm:2to2}
+For every $\varepsilon > 0$ there are $k$ and a polynomial-time algorithm $R$,
+mapping 3SAT formulas to unique games with alphabet size $k$, such that
+$\mathrm{val}(R(\psi)) \ge \added{\frac12 - \varepsilon}$ for every
+satisfiable $\psi$ and $\mathrm{val}(R(\psi)) \le \varepsilon$ for every
+unsatisfiable $\psi$.
+\end{theorem}
+
+We state this theorem without proof. Raising the completeness
+$\frac12 - \varepsilon$ in it to $1 - \varepsilon$ would prove the Unique Games
+Conjecture, in Khot's form (\cref{L16:rem:ug}).
+
+\subsection{Optimal hardness for Max-Cut and gadget reductions}
+
+This lecture and \cref{ch:L17,ch:L18} give a glimpse of this theory. We prove
+optimal NP-hardness of approximating Max-Cut, assuming the Unique Games
+Conjecture, in a way that shows a principled theory of such optimal hardness
+reductions. This theory builds hardness reductions directly from integrality
+gaps of semidefinite programs, for a large class of
+problems~\cite{raghavendra2008optimal}: a failure of the semidefinite program
+yields hardness assuming the Unique Games Conjecture.
+
+\begin{theorem}[Khot, Kindler, Mossel and O'Donnell~{\cite{khot2007optimal}}]\label{L16:thm:kkmo}
+Assume the Unique Games Conjecture. Then for every $\varepsilon > 0$,
+approximating Max-Cut within $\alpha_{\mathrm{GW}} + \varepsilon$ is NP-hard,
+where
+\[
+  \alpha_{\mathrm{GW}} = \min_{-1 \le \rho < 0}
+  \frac{\arccos(\rho) / \pi}{\frac12 - \frac12 \rho}
+\]
+is the constant of the Goemans--Williamson algorithm~\cite{goemans1995improved}.
+\end{theorem}
+
+In \cref{ch:L05} the minimum defining $\alpha_{\mathrm{GW}}$ is taken over
+$-1 \le \rho < 1$; it is attained at $\rho_* \approx -0.689 < 0$, so the two
+definitions agree, and $\alpha_{\mathrm{GW}} \approx 0.878$. Throughout,
+$\rho_*$ denotes this minimizer.
+
+Like the examples of \cref{ch:L15}, we prove this theorem by gadget
+reductions; the proof is completed in \cref{ch:L18}. A \emph{gadget
+reduction} $R$ from a problem $P_1$ to a problem $P_2$ produces the instance of $P_2$ as a local transformation of the
+instance of $P_1$: it modifies constant-size portions of the input. For
+example, the reduction in \cref{ch:L15} from 3SAT to Independent Set, which
+yields the hardness of Vertex Cover, replaces each clause by $7$ vertices,
+one for each local assignment that satisfies the clause, and each edge of
+the resulting graph depends on at most two clauses of the 3SAT formula.
+
+For Max-Cut, our gadgets must produce exactly the gap between
+$\frac12 - \frac12 \rho$ and $\arccos(\rho)/\pi$: the reduction must map
+instances of value close to $1$ to graphs with max-cut about
+$\frac12 - \frac12 \rho_*$, and instances of small value to graphs with
+max-cut about $\arccos(\rho_*)/\pi$, whose ratio is $\alpha_{\mathrm{GW}}$. So
+some geometry has to show up in them. In fact, in a precise sense our
+gadgets come from the integrality gap and rounding gap instances for Max-Cut
+of \cref{ch:L05}, which we now recall.
+
+\subsection{Integrality gap and rounding gap instances}
+
+Both instances are embedded graphs (\cref{ch:L05}): weighted graphs, given by
+a probability distribution on pairs of vertices (the edge distribution), in
+which each vertex $u$ comes with a unit vector $z_u$ labeling it. The
+\emph{objective value} of the embedding is
+$\E_{\{u, v\}}[\frac12 - \frac12 \ip{z_u}{z_v}]$, the objective of the
+semidefinite relaxation of \cref{ch:L04} at the solution $X_{uv} =
+\ip{z_u}{z_v}$; so it is at most the optimum $\mathrm{SDP}(G)$ of the
+relaxation. The value of a cut is the probability that an edge drawn from
+the edge distribution crosses it.
+
+\paragraph{The integrality gap instance.}
+This is the sphere graph of Feige and
+Schechtman~\cite{feige2002optimality}. Its vertices are the points of the
+unit sphere $\mathbb{S}^{d-1} \subseteq \R^d$, or of a fine discretization of
+it, each labeled by itself. An edge is drawn by choosing $u$ and $v$
+independently and uniformly from $\mathbb{S}^{d-1}$, conditioned on
+$\ip{u}{v} \le \rho_*$. Every edge has $\ip{u}{v} \le \rho_*$, so the
+objective value of the embedding is
+\[
+  \E_{\{u, v\}} \Bigl[ \frac12 - \frac12 \ip{u}{v} \Bigr]
+  \mathrel{\added{\ge}} \frac12 - \frac12 \rho_* ,
+\]
+\added{and by \cref{ch:L05} it exceeds $\frac12 - \frac12 \rho_*$ by only
+$O(1/d)$.} The analysis of the max-cut of this graph has two steps, both
+carried out in \cref{ch:L05}.
+\begin{enumerate}
+  \item The hemisphere cuts $\{ u : \ip{u}{h} \ge 0 \}$, for unit vectors
+    $h \in \R^d$, are maximum cuts of the graph.
+  \item The edge distribution is invariant under rotations, so every
+    hemisphere cuts the same fraction of the edges as a uniformly random
+    hemisphere, which is the random hyperplane rounding of \cref{ch:L04}.
+    By the analysis of that rounding, a hemisphere cut has value
+    $\E_{\{u, v\}}[\arccos \ip{u}{v}] / \pi$, which tends to
+    $\arccos(\rho_*)/\pi$ as $d \to \infty$.
+\end{enumerate}
+Hence the ratio of the max-cut to $\mathrm{SDP}(G)$ is at most
+$\alpha_{\mathrm{GW}} + o(1)$ as $d \to \infty$.
+
+\paragraph{The rounding gap instance.}
+This is the hypercube graph of \cref{ch:L05}. Its vertices are the corners
+$\{\pm 1/\sqrt d\}^d$ of the hypercube, that is, the points of $\{\pm 1\}^d$
+scaled down to unit vectors, each labeled by itself. An edge is drawn in three
+steps.
+\begin{enumerate}
+  \item Choose $u \in \{\pm 1/\sqrt d\}^d$ uniformly at random.
+  \item Obtain $v$ by flipping (negating) each coordinate of $u$
+    independently with probability $\frac12 - \frac12 \rho_*$.
+  \item Output $\{u, v\}$.
+\end{enumerate}
+The product $u_i v_i$ is $1/d$ with probability $\frac12 + \frac12 \rho_*$ and
+$-1/d$ otherwise, so $\E[u_i v_i] = \rho_*/d$ and $\E\ip{u}{v} = \rho_*$. Hence
+the objective value of the embedding is $\frac12 - \frac12 \rho_*$. The true
+max-cut is also $\frac12 - \frac12 \rho_*$. The \emph{dictator cuts}
+\[
+  D_i = \Bigl\{ u : u_i = +\frac{1}{\sqrt d} \Bigr\} , \qquad i \in [d] ,
+\]
+attain this value: an edge $\{u, v\}$ crosses $D_i$ exactly when the $i$-th
+coordinate was flipped, so it crosses $D_i$ with probability
+$\frac12 - \frac12 \rho_*$; and by \cref{ch:L05} no cut does better, since
+$\rho_* < 0$. The random hyperplane rounding of this embedding, on the other
+hand, cuts in expectation only an $\arccos(\rho_*)/\pi + o(1)$ fraction of
+the edges as $d \to \infty$ (\cref{ch:L05}), because almost every edge has $\ip{u}{v}$
+close to $\rho_*$. So on this graph the relaxation is exact, and the loss
+comes from the rounding.
+
+\paragraph{The gadget.}
+Our gadget for Max-Cut is the hypercube graph. To analyze cuts in such
+graphs, it is useful to view them as functions. We identify the vertex set
+with $\{\pm 1\}^d$, dropping the scaling by $1/\sqrt d$. A set $S$ of
+vertices, that is, a cut $(S, \bar S)$, corresponds to the function
+$f \colon \{\pm 1\}^d \to \{\pm 1\}$ with
+\[
+  f(x) = 1 \text{ if } x \in S , \qquad f(x) = -1 \text{ if } x \notin S ,
+\]
+and every such function arises from exactly one set. The value of the cut is
+\[
+  \Pr_{\{x, y\}} \bigl[ f(x) \ne f(y) \bigr] ,
+\]
+where $\{x, y\}$ is drawn from the edge distribution. For example, the
+dictator cut $D_i$ corresponds to the function $f(x) = x_i$. To reason about
+such quantities we need some machinery, the Fourier analysis of Boolean
+functions, which occupies the rest of this lecture.
+
+\subsection{Fourier analysis of Boolean functions}
+
+Throughout the rest of this lecture, $n \ge 1$ is the number of
+coordinates, and $x$ is uniformly distributed on $\{-1, 1\}^n$. A
+\emph{Boolean function} is a function $f \colon \{-1, 1\}^n \to \R$; it is
+\emph{Boolean-valued} if $f(x) \in \{-1, 1\}$ for every $x$. Fourier analysis
+writes $f$ as a linear combination of some simple functions and uses this
+expansion to prove properties of $f$; see O'Donnell's
+book~\cite{odonnell2014analysis} for much more.
+
+\begin{definition}\label{L16:def:ip}
+For $f, g \colon \{-1, 1\}^n \to \R$, the \emph{inner product} and the
+\emph{norm} are
+\[
+  \ip{f}{g} \coloneqq \E_x \bigl[ f(x) g(x) \bigr]
+  = 2^{-n} \sum_{x \in \{-1, 1\}^n} f(x) g(x) ,
+  \qquad
+  \norm{f}_2 \coloneqq \sqrt{\ip{f}{f}} ,
+\]
+so that $\norm{f}_2^2 = \E_x[f(x)^2]$.
+\end{definition}
+
+This treats $f$ and $g$ as vectors of length $2^n$, indexed by the points of
+$\{-1, 1\}^n$, takes their standard inner product, and rescales it by
+$2^{-n}$. It is an inner product on the real vector space of functions
+$\{-1, 1\}^n \to \R$, which has dimension $2^n$: the indicator functions of
+the $2^n$ points form a basis. Note also that $\E_x[x_i] = 0$ for every
+$i \in [n]$, and that the coordinates $x_1, \dots, x_n$ are independent.
+
+\begin{definition}\label{L16:def:parity}
+For $S \subseteq [n]$, the \emph{parity function}, or \emph{monomial}, on $S$
+is
+\[
+  \chi_S(x) \coloneqq \prod_{i \in S} x_i , \qquad \text{with }
+  \chi_\emptyset = 1 .
+\]
+Thus $\chi_S(x) = -1$ if an odd number of the coordinates $x_i$ with
+$i \in S$ equal $-1$, and $\chi_S(x) = 1$ if an even number do.
+\end{definition}
+
+\begin{lemma}[Orthonormality]\label{L16:lem:orth}
+Let $S, T \subseteq [n]$.
+\begin{enumerate}
+  \item If $S \ne \emptyset$, then $\E_x[\chi_S(x)] = 0$.
+  \item If $S \ne T$, then $\ip{\chi_S}{\chi_T} = 0$; and
+    $\ip{\chi_S}{\chi_S} = \norm{\chi_S}_2^2 = 1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For the first part, the coordinates are independent with mean $0$, so
+$\E_x[\chi_S(x)] = \prod_{i \in S} \E_x[x_i] = 0$ when $S \ne \emptyset$. For
+the second part, since $x_i^2 = 1$,
+\[
+  \chi_S(x) \chi_T(x) = \prod_{i \in S} x_i \prod_{i \in T} x_i
+  = \prod_{i \in S \cap T} x_i^2 \prod_{i \in S \triangle T} x_i
+  = \prod_{i \in S \triangle T} x_i = \chi_{S \triangle T}(x) ,
+\]
+where $S \triangle T$ is the symmetric difference. If $S \ne T$, then
+$S \triangle T \ne \emptyset$, and the first part gives
+$\ip{\chi_S}{\chi_T} = \E_x[\chi_{S \triangle T}(x)] = 0$. If $S = T$, then
+$\chi_S \chi_S = \chi_\emptyset = 1$, so $\ip{\chi_S}{\chi_S} = 1$.
+\end{proof}
+
+\begin{proposition}\label{L16:prop:basis}
+The $2^n$ functions $\chi_S$, $S \subseteq [n]$, form an orthonormal basis of
+the space of functions $\{-1, 1\}^n \to \R$, with the inner product of
+\cref{L16:def:ip}.
+\end{proposition}
+
+\begin{proof}
+By \cref{L16:lem:orth}, each $\chi_S$ has length $\norm{\chi_S}_2 = 1$ and
+$\ip{\chi_S}{\chi_T} = 0$ for all $S \ne T$. Orthonormal vectors are linearly
+independent: if $\sum_S a_S \chi_S = 0$, then taking the inner product with
+$\chi_T$ gives $a_T = 0$. So these $2^n$ functions are linearly independent
+in a space of dimension $2^n$, and hence form a basis.
+\end{proof}
+
+Thus every function on $\{-1, 1\}^n$ can be expanded as a linear combination
+of the parity functions.
+
+\begin{definition}[Fourier transform]\label{L16:def:fourier}
+Let $f \colon \{-1, 1\}^n \to \R$. By \cref{L16:prop:basis}, there are unique
+real numbers $\hat f(S)$, for $S \subseteq [n]$, such that
+\[
+  f(x) = \sum_{S \subseteq [n]} \hat f(S) \, \chi_S(x)
+  \qquad \text{for every } x \in \{-1, 1\}^n .
+\]
+The number $\hat f(S)$ is the \emph{Fourier coefficient} of $f$ on $S$, and
+the right-hand side is the \emph{Fourier expansion} of $f$: it writes $f$ in
+the basis of the parity functions.
+\end{definition}
+
+\begin{lemma}\label{L16:lem:coef}
+For every $f \colon \{-1, 1\}^n \to \R$ and every $T \subseteq [n]$,
+\[
+  \hat f(T) = \E_x \bigl[ f(x) \chi_T(x) \bigr] = \ip{f}{\chi_T} .
+\]
+\end{lemma}
+
+So $\hat f(T)$ is the correlation of $f$ with the parity function $\chi_T$.
+
+\begin{proof}
+By the Fourier expansion of $f$ and linearity of expectation,
+\[
+  \E_x \bigl[ f(x) \chi_T(x) \bigr]
+  = \E_x \Bigl[ \sum_S \hat f(S) \chi_S(x) \chi_T(x) \Bigr]
+  = \sum_S \hat f(S) \E_x \bigl[ \chi_S(x) \chi_T(x) \bigr]
+  = \hat f(T) ,
+\]
+because, by \cref{L16:lem:orth}, $\E_x[\chi_S(x) \chi_T(x)]$ is $0$ for
+$S \ne T$ and $1$ for $S = T$.
+\end{proof}
+
+\begin{theorem}[Parseval's identity]\label{L16:thm:parseval}
+For every $f \colon \{-1, 1\}^n \to \R$,
+\[
+  \E_x \bigl[ f(x)^2 \bigr] = \sum_{S \subseteq [n]} \hat f(S)^2 .
+\]
+\end{theorem}
+
+\begin{proof}
+Expanding both factors of $f(x)^2$,
+\[
+  \E_x \bigl[ f(x)^2 \bigr]
+  = \frac{1}{2^n} \sum_x \sum_{S, T} \hat f(S) \hat f(T) \chi_S(x) \chi_T(x)
+  = \sum_{S, T} \hat f(S) \hat f(T) \E_x \bigl[ \chi_S(x) \chi_T(x) \bigr]
+  = \sum_S \hat f(S)^2 ,
+\]
+by \cref{L16:lem:orth}.
+\end{proof}
+
+\subsection{Influence of variables}
+
+For $x \in \{-1, 1\}^n$ and $i \in [n]$, let $x^{(i)}$ be the point obtained
+from $x$ by flipping its $i$-th coordinate. The \emph{influence}
+$\operatorname{Inf}_i(f)$ of the $i$-th variable on $f$ measures how much $f$
+depends on that variable.
+
+\begin{definition}\label{L16:def:inf}
+Let $f \colon \{-1, 1\}^n \to \{-1, 1\}$ be Boolean-valued and $i \in [n]$.
+The \emph{influence} of the $i$-th variable on $f$ is
+\[
+  \operatorname{Inf}_i(f) \coloneqq \Pr_x \bigl[ f(x) \ne f(x^{(i)}) \bigr] ,
+\]
+the probability that, at a uniformly random $x$, flipping the $i$-th bit
+changes the value of $f$.
+\end{definition}
+
+Since $f$ takes the values $\pm 1$, the number
+$\frac14 (f(x) - f(x^{(i)}))^2$ is $1$ if $f(x) \ne f(x^{(i)})$ and $0$
+otherwise, so
+\begin{equation}\label{L16:eq:inf}
+  \operatorname{Inf}_i(f)
+  = \E_x \Bigl[ \frac14 \bigl( f(x) - f(x^{(i)}) \bigr)^2 \Bigr] .
+\end{equation}
+For an arbitrary $f \colon \{-1, 1\}^n \to \R$ we take the right-hand side
+of~\eqref{L16:eq:inf} as the definition of $\operatorname{Inf}_i(f)$.
+
+\begin{lemma}\label{L16:lem:inf}
+For every $f \colon \{-1, 1\}^n \to \R$ and every $i \in [n]$,
+\[
+  \operatorname{Inf}_i(f)
+  = \frac14 \E_x \bigl[ \bigl( f(x) - f(x^{(i)}) \bigr)^2 \bigr]
+  = \sum_{S \ni i} \hat f(S)^2 .
+\]
+\end{lemma}
+
+\begin{proof}
+Flipping $x_i$ negates $\chi_S(x)$ if $i \in S$ and leaves it unchanged
+otherwise. Hence, by the Fourier expansion of $f$,
+\[
+  f(x^{(i)}) = \sum_S \hat f(S) \chi_S(x^{(i)})
+  = \sum_{S \not\ni i} \hat f(S) \chi_S(x) - \sum_{S \ni i} \hat f(S) \chi_S(x) ,
+\]
+and therefore $f(x) - f(x^{(i)}) = 2 \sum_{S \ni i} \hat f(S) \chi_S(x)$. Let
+\[
+  g(x) = \frac12 \bigl( f(x) - f(x^{(i)}) \bigr) = \sum_{S \ni i} \hat f(S) \chi_S(x) .
+\]
+By the uniqueness of the Fourier expansion, $\hat g(S) = \hat f(S)$ for
+$S \ni i$ and $\hat g(S) = 0$ otherwise. By Parseval's identity
+(\cref{L16:thm:parseval}),
+\[
+  \frac14 \E_x \bigl[ \bigl( f(x) - f(x^{(i)}) \bigr)^2 \bigr]
+  = \E_x \bigl[ g(x)^2 \bigr] = \sum_{S \ni i} \hat f(S)^2 . \qedhere
+\]
+\end{proof}
+
+\begin{example}[Dictator function]\label{L16:ex:dictator}
+For $j \in [n]$, the \emph{dictator function} $f(x) = x_j$ depends only on the
+$j$-th bit. Flipping $x_j$ always changes its value and flipping any other
+bit never does, so $\operatorname{Inf}_j(f) = 1$ and
+$\operatorname{Inf}_i(f) = 0$ for $i \ne j$. The $j$-th variable is as
+influential as possible.
+\end{example}
+
+\begin{example}[Mean function]\label{L16:ex:mean}
+The \emph{mean function} $f(x) = \frac1n \sum_{i=1}^n x_i$ is real-valued. For
+every $i$ and $x$ we have $f(x) - f(x^{(i)}) = 2 x_i / n$, so
+\[
+  \operatorname{Inf}_i(f) = \frac14 \E_x \Bigl[ \Bigl( \frac{2 x_i}{n} \Bigr)^2 \Bigr]
+  = \frac{1}{n^2} .
+\]
+Every variable has low influence: the mean function is a
+\emph{low-influence function}.
+\end{example}
+
+\begin{example}[Majority]\label{L16:ex:maj}
+Let $n$ be odd, and let $\operatorname{Maj}_n(x) = \sign\bigl(\sum_{i=1}^n x_i\bigr)$;
+the sum is odd, and hence nonzero. Flipping $x_i$ changes the sum by $\pm 2$.
+Flipping a bit can therefore change the value only when
+$\sum_j x_j = \pm 1$, and \added{at such an $x$ it changes the value exactly
+for the coordinates $x_i$ with the same sign as the sum. Equivalently,
+flipping $x_i$ changes $\operatorname{Maj}_n(x)$ if and only if
+$\sum_{j \ne i} x_j = 0$. Since the $n - 1$ coordinates other than $x_i$ are
+uniform and independent,
+\[
+  \operatorname{Inf}_i(\operatorname{Maj}_n)
+  = \Pr_x \Bigl[ \sum_{j \ne i} x_j = 0 \Bigr]
+  = 2^{-(n-1)} \binom{n-1}{(n-1)/2}
+  \qquad \text{for every } i \in [n] .
+\]}
+\added{For $n \ge 3$ this value lies between $1/\sqrt{2(n-1)}$ and
+$1/\sqrt{n}$. To see this, write $n - 1 = 2k$ with $k \ge 1$. Since
+$(2k)! = \prod_{j=1}^k (2j-1)(2j)$ and $2^k k! = \prod_{j=1}^k 2j$, the value is
+\[
+  a_k = \frac{1}{4^k} \binom{2k}{k} = \frac{(2k)!}{(2^k k!)^2}
+  = \prod_{j=1}^k \frac{2j-1}{2j} .
+\]
+Since $(2j-1)(2j+1) \le (2j)^2$ and $(2j-1)^2 \ge 2j(2j-2)$,
+\begin{align*}
+  \Bigl( \frac{2j-1}{2j} \Bigr)^2 &\le \frac{2j-1}{2j} \cdot \frac{2j}{2j+1}
+  = \frac{2j-1}{2j+1} && \text{for } j \ge 1 , \\
+  \Bigl( \frac{2j-1}{2j} \Bigr)^2 &\ge \frac{2j-2}{2j-1} \cdot \frac{2j-1}{2j}
+  = \frac{j-1}{j} && \text{for } j \ge 2 .
+\end{align*}
+Multiplying the first bounds over $j = 1, \dots, k$, the product telescopes to
+$a_k^2 \le 1/(2k+1) = 1/n$. Multiplying the second bounds over
+$j = 2, \dots, k$ and the factor $1/4$ for $j = 1$ gives
+$a_k^2 \ge 1/(4k) = 1/(2(n-1))$.} So all $n$ variables have
+influence $\Theta(1/\sqrt n)$, and majority is also a low-influence function.
+\end{example}
+
+\begin{example}[Parity function]\label{L16:ex:parity}
+For the parity function $f(x) = \prod_{i=1}^n x_i = \chi_{[n]}(x)$, flipping
+any bit at any $x$ changes the value. So every variable has influence $1$:
+$\operatorname{Inf}_i(f) = 1$ for all $i \in [n]$.
+\end{example}
+
+\subsection{Low-degree influence}
+
+By \cref{L16:lem:inf}, $\operatorname{Inf}_i(f) = \sum_{S \ni i} \hat f(S)^2$.
+The low-degree influence keeps only the terms with $|S|$ small, discounting the
+effect of the parity functions of high degree.
+
+\begin{definition}\label{L16:def:lowdeg}
+Let $f \colon \{-1, 1\}^n \to \R$, $i \in [n]$ and $C > 0$. The
+\emph{low-degree influence} of the $i$-th variable on $f$ is
+\[
+  \operatorname{Inf}_i^C(f) \coloneqq
+  \sum_{S \ni i, \; |S| \le C} \hat f(S)^2 .
+\]
+\end{definition}
+
+\begin{example}\label{L16:ex:lowdeg}
+Let $S \subseteq [n]$. By the uniqueness of the Fourier expansion, the only
+nonzero Fourier coefficient of $\chi_S$ is $\hat\chi_S(S) = 1$. Hence
+\[
+  \operatorname{Inf}_i^C(\chi_S) =
+  \begin{cases}
+    1 & \text{if } \added{i \in S \text{ and}} \ |S| \le C , \\
+    0 & \text{otherwise.}
+  \end{cases}
+\]
+So at most $C$ variables of a parity function have positive low-degree
+influence, and if $|S| > C$, all its low-degree influences vanish, although
+each of its $|S|$ variables has influence $1$.
+\end{example}
+
+\begin{lemma}[Only a few variables can be influential]\label{L16:lem:few}
+Let $f \colon \{-1, 1\}^n \to [-1, 1]$, $C > 0$ and $\varepsilon > 0$. Then
+\[
+  \bigl| \{ i \in [n] : \operatorname{Inf}_i^C(f) \ge \varepsilon \} \bigr|
+  \le \frac{C}{\varepsilon} .
+\]
+\end{lemma}
+
+\begin{proof}
+Each set $S$ with $|S| \le C$ appears in the definitions of exactly $|S|$ of
+the low-degree influences, so
+\[
+  \sum_{i=1}^n \operatorname{Inf}_i^C(f)
+  = \sum_{i=1}^n \sum_{S \ni i, \; |S| \le C} \hat f(S)^2
+  = \sum_{|S| \le C} |S| \, \hat f(S)^2
+  \le C \sum_{S} \hat f(S)^2 \le C ,
+\]
+since $\sum_S \hat f(S)^2 = \E_x[f(x)^2] \le 1$ by Parseval's identity
+(\cref{L16:thm:parseval}) and $|f(x)| \le 1$. Let
+$I = \{ i : \operatorname{Inf}_i^C(f) \ge \varepsilon \}$. All low-degree
+influences are nonnegative, so by Markov's inequality, in its counting form,
+\[
+  \varepsilon |I| \le \sum_{i \in I} \operatorname{Inf}_i^C(f)
+  \le \sum_{i=1}^n \operatorname{Inf}_i^C(f) \le C ,
+\]
+that is, $|I| \le C / \varepsilon$.
+\end{proof}
+
+\begin{remark}\label{L16:rem:degree}
+\added{The restriction to low degrees is needed: for $0 < \varepsilon \le 1$,
+the number of variables with $\operatorname{Inf}_i(f) \ge \varepsilon$ has
+no bound independent of $n$. Indeed, the parity function $\chi_{[n]}$ takes values in $\{-1, 1\}$,
+and all $n$ of its variables have influence $1$ (\cref{L16:ex:parity}), while
+its low-degree influences are all $0$ once $n > C$ (\cref{L16:ex:lowdeg}).}
+\end{remark}

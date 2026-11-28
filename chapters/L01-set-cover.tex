@@ -1,0 +1,297 @@
+\section{Introduction and Set Cover}\label{ch:L01}
+\chaptersource{Lecture of August 30, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+Many optimization problems are NP-hard, yet they differ sharply in how well
+they can be approximated in polynomial time. This lecture sets up the
+framework of the course: optimization problems, approximation ratios, and the
+$c$-versus-$s$ search and decision problems that connect algorithms with
+hardness results. It then turns to the set cover problem. We prove that the
+greedy algorithm uses at most about $\ln n$ times as many sets as an optimal
+cover, that greedy covers more than a $1 - 1/e$ fraction of the elements for
+max-$k$-coverage whenever $k$ sets can cover everything, and that any
+guarantee of this kind for max-$k$-coverage yields a logarithmic
+approximation for set cover. Lower bounds for greedy, weighted set cover and
+LP-based algorithms follow in \cref{ch:L02}, and the hardness of
+max-coverage in \cref{ch:L03}.
+
+\subsection{Optimization problems and approximation ratios}
+
+A decision problem asks a yes-or-no question; an optimization problem asks
+for a best solution. Each classical decision problem comes with natural
+optimization versions, and their difficulty need not match that of the
+decision problem:
+\begin{itemize}
+  \item 3SAT (NP-complete) against Max 3SAT (maximize the number of satisfied
+    clauses) and Min 3-UNSAT (minimize the number of unsatisfied clauses);
+  \item 2SAT (in P) against Max 2SAT and Min 2-UNSAT;
+  \item 3-coloring (NP-complete) against minimum coloring (use as few colors
+    as possible) and Max 3-cut (color with three colors so as to maximize
+    the number of edges whose endpoints get different colors);
+  \item 2-coloring (in P) against Max 2-cut and Min 2-uncut.
+\end{itemize}
+
+\begin{definition}\label{L01:def:optproblem}
+An \emph{optimization problem} specifies a set of \emph{instances}. For each
+instance $I$ it specifies a finite nonempty set $\mathrm{sols}(I)$ of
+\emph{valid solutions}, such that membership $S \in \mathrm{sols}(I)$ can be
+checked in polynomial time, and a \emph{value function}
+$\mathrm{val}_I \colon \mathrm{sols}(I) \to \R_{\ge 0}$\added{, which can be
+evaluated in polynomial time}. The problem is either a \emph{minimization} or a
+\emph{maximization} problem, and its optimum is
+\[
+  \mathrm{OPT}(I) \coloneqq \min_{S \in \mathrm{sols}(I)} \mathrm{val}_I(S)
+  \quad\text{or}\quad
+  \mathrm{OPT}(I) \coloneqq \max_{S \in \mathrm{sols}(I)} \mathrm{val}_I(S),
+\]
+respectively. An \emph{algorithm} for the problem maps each instance $I$ to a
+solution in $\mathrm{sols}(I)$; we write $\mathrm{ALG}(I)$ both for this
+solution and for its value. The aim is to make $\mathrm{ALG}(I)$ as small
+(for minimization) or as large (for maximization) as possible.
+\end{definition}
+
+\begin{example}[Max 3SAT]\label{L01:ex:max3sat}
+The instances of Max 3SAT are 3CNF formulas with $m$ clauses on $n$
+variables, \added{in which every clause is a disjunction of exactly three
+literals on three distinct variables}. The solutions are the truth
+assignments, that is, the assignments of true or false to each variable. The
+value of an assignment is the fraction of satisfied clauses,
+\[
+  \mathrm{val}(a) = \frac{\#\{\text{clauses satisfied by } a\}}{m}
+  \in [0, 1] .
+\]
+A simple algorithm sets each variable to true or false independently with
+probability $1/2$. It produces an assignment that satisfies a $7/8$ fraction
+of the clauses in expectation. \added{Indeed, a clause is unsatisfied exactly
+when its three literals are all false. Since the three variables are
+distinct, this happens with probability $(1/2)^3 = 1/8$, and linearity of
+expectation gives an expected value of $7/8$.} Whether a polynomial-time
+algorithm can do better is answered in \cref{L01:fact:landscape}.
+\end{example}
+
+\begin{definition}\label{L01:def:ratio}
+Let $\alpha > 0$. An algorithm for a maximization problem is an
+\emph{$\alpha$-approximation}, where $\alpha \le 1$, if
+$\mathrm{ALG}(I) \ge \alpha \cdot \mathrm{OPT}(I)$ for every instance $I$.
+An algorithm for a minimization problem is an $\alpha$-approximation, where
+$\alpha \ge 1$, if $\mathrm{ALG}(I) \le \alpha \cdot \mathrm{OPT}(I)$ for every
+instance $I$. The \emph{approximation ratio} of an algorithm is the
+worst-case value of $\mathrm{ALG}(I) / \mathrm{OPT}(I)$ over all instances
+with $\mathrm{OPT}(I) > 0$. For a randomized algorithm, $\mathrm{ALG}(I)$ is
+replaced by its expectation.
+\end{definition}
+
+Since every value of Max 3SAT is at most $1$, the random assignment of
+\cref{L01:ex:max3sat} is a $7/8$-approximation in expectation.
+
+\subsection{A finer-grained landscape}
+
+NP-hardness does not distinguish between problems that are approximable to
+very different degrees. The following facts illustrate the range.
+
+\begin{fact}\label{L01:fact:landscape}
+The following hold.
+\begin{enumerate}
+  \item The traveling salesman problem on points in the Euclidean plane is
+    NP-hard, but it has a \emph{polynomial-time approximation scheme}: for
+    every fixed $\varepsilon > 0$ there is a polynomial-time
+    $(1 + \varepsilon)$-approximation \cite{arora1998polynomial}.
+  \item Minimum set cover is NP-hard, but it has a polynomial-time
+    $O(\log n)$-approximation (\cref{L01:thm:greedy} below).
+  \item Max 3SAT is NP-hard, and the $7/8$-approximation of
+    \cref{L01:ex:max3sat} is best possible: for every $\varepsilon > 0$, a
+    polynomial-time $(7/8 + \varepsilon)$-approximation would imply
+    $\mathrm{P} = \mathrm{NP}$ \cite{hastad2001some}.
+  \item For Max Clique on graphs with $n$ vertices and every
+    $\varepsilon > 0$, a polynomial-time algorithm that always finds a
+    clique of size at least $\mathrm{OPT}/n^{1 - \varepsilon}$ would imply
+    $\mathrm{P} = \mathrm{NP}$ \cite{hastad1999clique,zuckerman2007linear}.
+\end{enumerate}
+\end{fact}
+
+The course therefore has three kinds of goals: approximation algorithms
+(positive results), hardness of approximation (negative results), and
+integrality gaps and algorithmic gaps, which show the limitations of specific
+algorithms and relaxations.
+
+Hardness results are most naturally stated for problems with a gap between
+two thresholds. We state the definitions for maximization problems.
+
+\begin{definition}\label{L01:def:cvss}
+Let $0 \le s \le c$. The \emph{$c$-vs-$s$ search problem} asks for an
+algorithm that, on every instance $I$ with $\mathrm{OPT}(I) \ge c$, outputs a
+solution of value at least $s$; on other instances it may output any
+solution. The \emph{$c$-vs-$s$ decision problem} asks for an algorithm that
+answers YES on every instance with $\mathrm{OPT}(I) \ge c$ and NO on every
+instance with $\mathrm{OPT}(I) < s$; on instances with
+$s \le \mathrm{OPT}(I) < c$ either answer is acceptable.
+\end{definition}
+
+\begin{proposition}\label{L01:prop:search-decision}
+If there is a polynomial-time algorithm for the $c$-vs-$s$ search problem,
+then there is one for the $c$-vs-$s$ decision problem.
+\end{proposition}
+
+\begin{proof}
+Run the search algorithm on $I$, compute the value $\mathrm{ALG}(I)$ of its
+output, and answer YES if $\mathrm{ALG}(I) \ge s$ and NO otherwise. If the
+answer is YES, then $\mathrm{OPT}(I) \ge \mathrm{ALG}(I) \ge s$, so YES is
+acceptable. If the answer is NO, then $\mathrm{ALG}(I) < s$, so
+$\mathrm{OPT}(I) < c$, because on instances with $\mathrm{OPT}(I) \ge c$ the
+search algorithm outputs a solution of value at least $s$; hence NO is
+acceptable.
+\end{proof}
+
+\subsection{The set cover problem}
+
+Set cover is a general problem that captures many others; Young's survey
+\cite{young2016greedy} of greedy algorithms for it collects many references.
+
+\begin{definition}\label{L01:def:setcover}
+An instance of \emph{set cover} is a set system
+$\mathcal{F} = (U, \{S_1, \dots, S_m\})$ with $S_i \subseteq U$ for all $i$,
+$n = \abs{U}$, and $\bigcup_{i=1}^m S_i = U$, together with costs
+$c_1, \dots, c_m \ge 0$. A solution is a subcollection $J \subseteq [m]$
+with $\bigcup_{i \in J} S_i = U$, called a \emph{cover}. In \emph{weighted}
+set cover the value of $J$ is its cost
+$\mathrm{cost}(J) = \sum_{i \in J} c_i$; in \emph{unweighted} set cover it is
+its cardinality $\abs{J}$, which is the case of unit costs. Both are
+minimization problems.
+\end{definition}
+
+\subsection{The greedy algorithm}
+
+\begin{algorithm}[Greedy for unweighted set cover]\label{L01:alg:greedy}
+While some element of $U$ is not covered, pick a set $S_i$ that covers the
+largest number of uncovered elements (ties are broken arbitrarily).
+\end{algorithm}
+
+\begin{theorem}[Johnson~{\cite{johnson1974approximation}}]\label{L01:thm:greedy}
+For every instance of unweighted set cover with $n \ge 1$ elements, the
+greedy algorithm outputs a cover with at most
+\added{$\lfloor \mathrm{OPT} \cdot \ln n \rfloor + 1$} sets. In particular, greedy is
+a polynomial-time \added{$(1 + \ln n)$}-approximation for unweighted set
+cover.
+\end{theorem}
+
+\begin{proof}
+Let $K = \mathrm{OPT}$, and let $n_t$ be the number of elements that are
+still uncovered after greedy has picked $t$ sets, so $n_0 = n$.
+
+\begin{claim}\label{L01:claim:fraction}
+At any time, some set covers at least a $1/K$ fraction of the currently
+uncovered elements.
+\end{claim}
+
+\begin{proof}
+The $K$ sets of an optimal cover cover all elements, in particular the $n_t$
+uncovered ones. Hence one of these $K$ sets covers at least $n_t / K$ of
+them.
+\end{proof}
+
+Greedy picks a set covering at least as many uncovered elements as any other
+set, so by \cref{L01:claim:fraction},
+\[
+  n_{t+1} \le n_t \Bigl(1 - \frac{1}{K}\Bigr)
+  \quad\text{and hence}\quad
+  n_t \le n \Bigl(1 - \frac{1}{K}\Bigr)^{t} \le n\, e^{-t/K}
+\]
+for every $t$, using $1 - x \le e^{-x}$. \added{Take
+$t = \lfloor K \ln n \rfloor + 1$, the least integer exceeding $K \ln n$.
+Then $n_t \le n\, e^{-t/K} < n\, e^{-\ln n} = 1$, so $n_t = 0$, and greedy
+has stopped after at most $t$ steps.} Finally, $\lfloor K \ln n \rfloor + 1
+\le K \ln n + K = (1 + \ln n) K$, since $K \ge 1$.
+\end{proof}
+
+\begin{remark}
+\added{The additive term cannot simply be dropped: for $n = 2$ and the
+single set $S_1 = U$, every algorithm uses one set, while $\ln 2 < 1$.}
+\end{remark}
+
+\subsection{Max-\texorpdfstring{$k$}{k}-coverage}
+
+\begin{definition}\label{L01:def:maxcov}
+An instance of \emph{max-$k$-coverage} is a set system
+$(U, \{S_1, \dots, S_m\})$ with $n = \abs{U}$ and an integer $k \ge 1$. A
+solution is a subcollection of at most $k$ of the sets. Its value is the
+number of elements it covers; we measure it as the fraction of $U$ covered,
+so that values lie in $[0, 1]$, and the $c$-vs-$s$ problems of
+\cref{L01:def:cvss} refer to this fraction.
+\end{definition}
+
+Greedy for max-$k$-coverage picks $k$ sets, each time one that covers the
+largest number of uncovered elements.
+
+\begin{proposition}\label{L01:prop:greedy-maxcov}
+Greedy solves the $1$-vs-$(1 - 1/e)$ search problem for max-$k$-coverage: if
+some $k$ sets cover $U$, then the $k$ sets picked by greedy cover more than
+$(1 - 1/e)\, n$ elements.
+\end{proposition}
+
+\begin{proof}
+Let $n_t$ be the number of uncovered elements after $t$ greedy steps. Since
+$k$ sets cover all of $U$, the argument of \cref{L01:claim:fraction} with
+$K = k$ gives $n_{t+1} \le n_t (1 - 1/k)$. After $k$ steps,
+\[
+  n_k \le n \Bigl(1 - \frac{1}{k}\Bigr)^{k} < n\, e^{-1} ,
+\]
+so the fraction of covered elements is $(n - n_k)/n > 1 - 1/e$.
+\end{proof}
+
+Conversely, a good algorithm for max-$k$-coverage gives a good algorithm for
+set cover.
+
+\begin{proposition}\label{L01:prop:maxcov-to-sc}
+Let $\gamma \in (0, 1)$. If there is a polynomial-time algorithm $A$ for the
+$1$-vs-$(1 - \gamma)$ search problem for max-$k$-coverage, then there is a
+polynomial-time algorithm for unweighted set cover that outputs a cover with
+at most $(\lfloor \log_{1/\gamma} n \rfloor + 1) \cdot \mathrm{OPT} \le
+(\log_{1/\gamma} n + 1) \cdot \mathrm{OPT}$ sets.
+\end{proposition}
+
+\begin{proof}
+Let $T = \lfloor \log_{1/\gamma} n \rfloor + 1$, so that $\gamma^T n < 1$. For
+each guess $K \in \{1, \dots, m\}$ of the optimum, run the following
+procedure. Start with all elements uncovered. In each of $T$ rounds
+(stopping early once every element is covered), run $A$
+with budget $K$ on the set system restricted to the uncovered elements (the
+sets $S_i \cap U'$, where $U'$ is the set of uncovered elements), add the at
+most $K$ sets it returns to the solution, and mark their elements as covered. Among
+the guesses for which the procedure covers $U$, output the smallest
+solution.
+
+Consider the guess $K = \mathrm{OPT}$. In every round, the $K$ sets of an
+optimal cover cover all uncovered elements, so the restricted instance has
+value $1$, and $A$ returns at most $K$ sets covering at least a $1 - \gamma$
+fraction of the uncovered elements. Hence after $T$ rounds the number of
+uncovered elements is at most $\gamma^T n < 1$, that is, zero. The procedure
+has then produced a cover with at most $T K = T \cdot \mathrm{OPT}$ sets, so
+the output has at most this many sets. The running time is $m T$ runs of $A$
+plus polynomial overhead.
+\end{proof}
+
+\begin{corollary}\label{L01:cor:sc-from-greedy}
+Applying \cref{L01:prop:maxcov-to-sc} to greedy, which solves the
+$1$-vs-$(1 - 1/e)$ search problem by \cref{L01:prop:greedy-maxcov}, gives a
+polynomial-time \added{$(\ln n + 1)$}-approximation for unweighted set cover.
+\end{corollary}
+
+\begin{proof}
+Take $\gamma = 1/e$, so that $\log_{1/\gamma} n = \ln n$.
+\end{proof}
+
+\begin{remark}\label{L01:rem:hardness-transfer}
+Read contrapositively, \cref{L01:prop:maxcov-to-sc} transfers hardness from
+set cover to max-$k$-coverage: if approximating set cover within
+$(1 - \varepsilon) \ln n$ is hard for every $\varepsilon > 0$, then the
+$1$-vs-$(1 - 1/e + \delta)$ problem for max-$k$-coverage is hard for every
+\added{$\delta \in (0, 1/e)$}. \added{In detail, let $\delta \in (0, 1/e)$ and
+$\gamma = 1/e - \delta$. Then $\ln(1/\gamma) = 1 + \beta$ with
+$\beta = \ln\bigl(1/(1 - e\delta)\bigr) > 0$, so an algorithm for the
+$1$-vs-$(1 - \gamma)$ search problem yields a set cover algorithm with ratio
+at most $\ln n/(1 + \beta) + 1$. With
+$\varepsilon = \beta/(2(1 + \beta))$, this is at most
+$(1 - \varepsilon) \ln n$ whenever $\varepsilon \ln n \ge 1$, that is, for
+all $n \ge e^{1/\varepsilon}$.} The hardness of set cover is a little more
+complicated to prove \cite{dinur2014analytical}; a hardness result for
+max-coverage is proved directly in \cref{ch:L03}.
+\end{remark}

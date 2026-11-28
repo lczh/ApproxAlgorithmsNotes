@@ -1,0 +1,604 @@
+\section{Scheduling Problems: LP Structure and Strengthening LPs}\label{ch:L19}
+\chaptersource{Lecture of October 13, 2021, by Anupam Gupta. Based on the lecturer's handwritten notes.}
+
+This lecture treats three scheduling problems, both to survey the kind of
+problems that arise in scheduling and to show several techniques at work.
+For a single machine with release dates, we solve the preemptive problem
+exactly and turn its schedule into a non-preemptive one at a loss of a
+factor of $2$. For a single machine with precedence constraints, we
+strengthen a linear program by exponentially many valid inequalities and
+obtain a $2$-approximation. For the generalized assignment problem, where
+the natural LP has an unbounded integrality gap, we guess the optimal
+makespan and exploit the structure of the LP solutions, in two ways, to
+obtain a $2$-approximation. Sections~4.1 and~4.2
+of~\cite{williamson2011design} treat single-machine problems of this
+kind, and the
+survey~\cite{karger1999scheduling} covers scheduling algorithms more
+broadly.
+
+\subsection{A single machine with release dates}\label{L19:sec:release}
+
+Scheduling problems are often named in the three-field notation
+$\alpha \,|\, \beta \,|\, \gamma$ of Graham, Lawler, Lenstra and Rinnooy
+Kan~\cite{graham1979optimization}. The first field describes the machines
+($1$ for a single machine), the second lists the features of the jobs
+($r_j$ for release dates, $\mathrm{prec}$ for precedence constraints,
+$\mathrm{pmtn}$ for preemption), and the third gives the objective. Our
+first problem is $1 \,|\, r_j \,|\, \sum_j C_j$: a single machine, release
+dates, and the sum of completion times as the objective.
+
+\begin{definition}\label{L19:def:single}
+An instance of $1 \,|\, r_j \,|\, \sum_j C_j$ consists of $n$ jobs; job
+$j \in [n]$ has a \emph{processing time} $p_j > 0$ and a \emph{release
+date} $r_j \ge 0$. A \emph{non-preemptive schedule} assigns to each job a
+start time $S_j \ge r_j$ so that the intervals $[S_j, S_j + p_j)$ are
+pairwise disjoint; the \emph{completion time} of job $j$ is
+$C_j = S_j + p_j$. In a \emph{preemptive schedule}, a job may be
+interrupted and resumed later: each job $j$ is processed during a set
+$T_j \subseteq [r_j, \infty)$, a finite union of intervals of total length
+$p_j$, the sets $T_j$ are pairwise disjoint, and $C_j = \sup T_j$. The
+goal is to minimize $\sum_j C_j$. We write $\mathrm{OPT}$ and
+$\mathrm{OPT}_{\mathrm{pmtn}}$ for the optimal values over non-preemptive
+and over preemptive schedules; the preemptive problem is
+$1 \,|\, r_j, \mathrm{pmtn} \,|\, \sum_j C_j$.
+\end{definition}
+
+Every non-preemptive schedule is also a preemptive one, so
+$\mathrm{OPT}_{\mathrm{pmtn}} \le \mathrm{OPT}$. The plan is to solve the
+preemptive problem first and then use its solution to solve the general
+non-preemptive problem approximately.
+
+\begin{definition}\label{L19:def:srpt}
+The \emph{shortest remaining processing time} (SRPT) rule processes, at
+each time, a released and unfinished job whose remaining processing time
+is smallest, breaking ties by index; the machine idles only when no
+released job is unfinished.
+\end{definition}
+
+The SRPT schedule changes the job being processed only at release dates
+and completion times, so it has at most $2n$ events and can be computed in
+polynomial time.
+
+\begin{fact}[Schrage~{\cite{schrage1968proof}}]\label{L19:fact:srpt}
+For the preemptive problem
+$1 \,|\, r_j, \mathrm{pmtn} \,|\, \sum_j C_j$, the SRPT rule gives an
+optimal schedule.
+\end{fact}
+
+\begin{proof}[Proof sketch]
+The proof is an exchange argument. \added{Let $\rho_j(t)$ denote the
+remaining processing time of job $j$ at time $t$ in a schedule $\sigma$.
+Suppose that at time $t$ the schedule $\sigma$ processes a job $k$ although
+a released, unfinished job $j$ has $\rho_j(t) < \rho_k(t)$. Let $U$ be the
+set of times after $t$ at which $\sigma$ processes $j$ or $k$; it has
+measure $\rho_j(t) + \rho_k(t)$. Change $\sigma$ on $U$ only: process $j$
+during the first $\rho_j(t)$ units of $U$ and $k$ during the rest. The
+job among $j, k$ that finishes first in $\sigma$, at time
+$\min(C_j, C_k)$, had at least $\rho_j(t)$ units of work left at time
+$t$, all processed in $U$ before that time; so $j$ now finishes by
+$\min(C_j, C_k)$, and $k$
+finishes at $\sup U = \max(C_j, C_k)$. No other job moves, so the sum of
+completion times does not increase. Repeating such exchanges turns an
+optimal schedule into the SRPT schedule. This sketch leaves out the
+argument that finitely many exchanges suffice, which can be made precise,
+for example, by discretizing time when the data are integers.}
+\end{proof}
+
+Now take an optimal preemptive schedule, with completion times
+$\bar C_1, \dots, \bar C_n$, and number the jobs so that
+$\bar C_1 \le \bar C_2 \le \dots \le \bar C_n$. This order is the input to
+the following algorithm.
+
+\begin{algorithm}\label{L19:alg:convert}
+Schedule the jobs non-preemptively in the order $1, 2, \dots, n$, each as
+early as possible: if job $j$ is not released yet when job $j - 1$
+finishes, the machine waits. In formulas, with $C_0 \coloneqq 0$,
+\[
+  C_j = \max(C_{j-1}, r_j) + p_j \qquad (j = 1, \dots, n).
+\]
+\end{algorithm}
+
+\begin{lemma}\label{L19:lem:double}
+For every job $j$, the schedule of \cref{L19:alg:convert} satisfies
+$C_j \le \bar C_j + \sum_{i \le j} p_i \le 2 \bar C_j$.
+\end{lemma}
+
+\begin{proof}
+Take the preemptive schedule and, for each job $j$, insert at time
+$\bar C_j$ a block of length $p_j$ in which a second copy of job $j$ runs
+without interruption; the insertion delays everything after time
+$\bar C_j$ by $p_j$. (Blocks inserted at the same time are placed in index
+order.) Before the second copy of job $j$ ends, exactly the blocks of jobs
+$1, \dots, j$ have been inserted, so it completes at
+$C'_j \coloneqq \bar C_j + \sum_{i \le j} p_i$. Deleting the original
+pieces leaves the second copies, which form a non-preemptive schedule in
+the order $1, \dots, n$; the copy of $j$ starts after time $\bar C_j \ge r_j$,
+so release dates are respected. \added{\Cref{L19:alg:convert} processes
+the jobs in the same order, each as early as possible, so $C_j \le C'_j$
+by induction on $j$: if $C_{j-1} \le C'_{j-1}$, then
+$C_j = \max(C_{j-1}, r_j) + p_j \le \max(C'_{j-1}, r_j) + p_j \le C'_j$,
+because the copy of $j$ starts no earlier than $C'_{j-1}$ and no earlier
+than $r_j$.} Finally, jobs $1, \dots, j$ are all processed completely
+within $[0, \bar C_j]$ in the preemptive schedule, so
+$\sum_{i \le j} p_i \le \bar C_j$, and $C_j \le C'_j \le 2 \bar C_j$.
+\end{proof}
+
+\begin{theorem}[Phillips, Stein and Wein~{\cite{phillips1998minimizing}}]\label{L19:thm:single}
+Computing the SRPT schedule and applying \cref{L19:alg:convert} to its
+order is a polynomial-time $2$-approximation algorithm for
+$1 \,|\, r_j \,|\, \sum_j C_j$.
+\end{theorem}
+
+\begin{proof}
+By \cref{L19:lem:double,L19:fact:srpt},
+$\sum_j C_j \le 2 \sum_j \bar C_j = 2\, \mathrm{OPT}_{\mathrm{pmtn}}
+\le 2\, \mathrm{OPT}$.
+\end{proof}
+
+\subsection{A single machine with precedence constraints}\label{L19:sec:prec}
+
+We now consider a more difficult problem,
+$1 \,|\, \mathrm{prec} \,|\, \sum_j w_j C_j$. There are no release dates
+(the approach extends to them with a little more effort), but the jobs
+carry weights and precedence constraints.
+
+\begin{definition}\label{L19:def:prec}
+An instance of $1 \,|\, \mathrm{prec} \,|\, \sum_j w_j C_j$ consists of
+$n$ jobs, where job $j$ has a processing time $p_j > 0$ and a weight
+$w_j \ge 0$ (its importance), together with a partial order $\prec$ on
+$[n]$; $i \prec j$ means that job $i$ must finish before job $j$ starts.
+All jobs are available at time $0$. A feasible schedule is a
+non-preemptive schedule on one machine (\cref{L19:def:single}, with all
+$r_j = 0$) that respects $\prec$, and the goal is to minimize
+$\sum_j w_j C_j$. We write $\mathrm{OPT}$ for the optimal value.
+\end{definition}
+
+For a relaxation, we take the completion times $C_j$ as variables and
+minimize $\sum_j w_j C_j$. For $i \prec j$, job $j$ starts at
+$C_j - p_j \ge C_i$, so we want the constraint
+\[
+  C_j \ge C_i + \added{p_j} \qquad \text{for all jobs } i \prec j .
+\]
+For two jobs $j, k$ that are not comparable, one of them runs first, so we
+would like
+\[
+  C_j \ge C_k + \added{p_j} \quad\text{or}\quad C_k \ge C_j + \added{p_k} .
+\]
+This disjunction is not a convex constraint, let alone a linear one: the
+points $(C_j, C_k) = (p_j, 0)$ and $(0, p_k)$ satisfy it, but their
+midpoint does not. So we use a different family of constraints.
+
+For a set $S \subseteq [n]$ of jobs, let
+\[
+  p(S) \coloneqq \sum_{j \in S} p_j
+  \qquad\text{and}\qquad
+  p^2(S) \coloneqq \sum_{j \in S} p_j^2 .
+\]
+
+\begin{lemma}\label{L19:lem:parallel}
+For every non-preemptive schedule on one machine (with or without idle
+time) and every $S \subseteq [n]$, the completion times satisfy
+\begin{equation}\label{L19:eq:parallel}
+  \sum_{j \in S} p_j C_j \ge \frac{1}{2} \bigl[ p(S)^2 + p^2(S) \bigr] .
+\end{equation}
+\end{lemma}
+
+In other words, \eqref{L19:eq:parallel} is a \emph{valid} constraint: it
+holds for the completion times of every schedule, in particular of the
+optimal one.
+
+\begin{proof}
+For $S = \emptyset$ both sides are $0$. Otherwise, relabel so that
+$S = \{1, \dots, m\}$ and $C_1 \le C_2 \le \dots \le C_m$. The jobs
+$1, \dots, j$ are processed in disjoint intervals inside $[0, C_j]$, so
+$C_j \ge \sum_{k \le j} p_k$. Hence
+\[
+  \sum_{j \in S} p_j C_j \ge \sum_{j=1}^{m} \sum_{k=1}^{j} p_j p_k
+  = \frac{1}{2} \bigl[ p(S)^2 + p^2(S) \bigr],
+\]
+where the equality holds because $p(S)^2 = \sum_{j, k \in S} p_j p_k$
+counts each pair $k < j$ twice and each pair $k = j$ once.
+\end{proof}
+
+So here is a linear program:
+\begin{equation}\label{L19:eq:lpprec}
+\begin{aligned}
+  \text{minimize}\quad & \sum_{j} w_j C_j \\
+  \text{subject to}\quad & C_j \ge C_i + \added{p_j}
+    && \text{for all } i \prec j, \\
+  & \sum_{j \in S} p_j C_j \ge \frac{1}{2} \bigl[ p^2(S) + p(S)^2 \bigr]
+    && \text{for all } S \subseteq [n] .
+\end{aligned}
+\end{equation}
+The completion times of every feasible schedule satisfy both families of
+constraints, the second by \cref{L19:lem:parallel}; hence the optimal
+value $\mathrm{LP}$ of \eqref{L19:eq:lpprec} satisfies
+$\mathrm{LP} \le \mathrm{OPT}$. The LP has exponentially many constraints,
+but that is not an obstacle: \cref{ch:L25} shows how to solve such LPs
+given a separation oracle, and the next remark provides one.
+
+\begin{remark}[Queyranne~{\cite{queyranne1993structure}}]\label{L19:rem:separation}
+\added{For a given vector $C$, the most violated constraint of the second
+family is attained by a set of the form $\{j : C_j \le t\}$, so it
+suffices to check the at most $n$ sets $\{j : C_j \le C_k\}$. Indeed, let
+$f(S) \coloneqq \sum_{j \in S} p_j C_j - \frac12 [p(S)^2 + p^2(S)]$ and let
+$S$ minimize $f$, with $P = p(S)$. A short computation gives
+$f(S \setminus \{j\}) - f(S) = p_j (P - C_j)$ for $j \in S$ and
+$f(S \cup \{k\}) - f(S) = p_k (C_k - P - p_k)$ for $k \notin S$. Both are
+nonnegative by minimality, so $C_j \le P$ for $j \in S$ and
+$C_k \ge P + p_k > P$ for $k \notin S$; that is,
+$S = \{j : C_j \le P\}$.}
+\end{remark}
+
+Suppose that we solve \eqref{L19:eq:lpprec} and get an optimal solution
+$\bar C$, and renumber the jobs so that
+$\bar C_1 \le \bar C_2 \le \dots \le \bar C_n$. If $i \prec j$, then
+$\bar C_j \ge \bar C_i + p_j > \bar C_i$, so this order respects the
+precedence constraints. Now schedule the jobs in this order without idle
+time, so that $C_j = p_1 + p_2 + \dots + p_j$.
+
+\begin{lemma}\label{L19:lem:prec2}
+For each job $j$, $C_j \le 2 \bar C_j$.
+\end{lemma}
+
+\begin{proof}
+Let $S = \{1, 2, \dots, j\}$. Then $C_j = p_1 + \dots + p_j = p(S)$. The
+constraint of \eqref{L19:eq:lpprec} for $S$ gives
+$\sum_{i \in S} p_i \bar C_i \ge \frac12 p(S)^2$. On the other hand, the
+jobs are sorted in the order of increasing $\bar C$, so
+$\sum_{i \in S} p_i \bar C_i \le \sum_{i \in S} p_i \bar C_j
+= p(S)\, \bar C_j$. Together, $p(S)\, \bar C_j \ge \frac12 p(S)^2$, and
+since $p(S) > 0$, $\bar C_j \ge \frac12 p(S) = \frac12 C_j$.
+\end{proof}
+
+Hence each job finishes at most twice as late as in the fractional
+schedule.
+
+\begin{theorem}[Hall, Schulz, Shmoys and Wein~{\cite{hall1997scheduling}}]\label{L19:thm:prec}
+Scheduling the jobs in the order of an optimal solution of
+\eqref{L19:eq:lpprec} is a $2$-approximation algorithm for
+$1 \,|\, \mathrm{prec} \,|\, \sum_j w_j C_j$.
+\end{theorem}
+
+\begin{proof}
+Since the weights are nonnegative, \cref{L19:lem:prec2} gives
+$\sum_j w_j C_j \le 2 \sum_j w_j \bar C_j = 2\, \mathrm{LP}
+\le 2\, \mathrm{OPT}$.
+\end{proof}
+
+\begin{remark}\label{L19:rem:strengthen}
+The lesson of this section is to find valid inequalities, satisfied by
+the schedules we are looking for, and to add them to the relaxation: we
+\emph{strengthen} the LP. This idea returns in \cref{ch:L21}.
+\end{remark}
+
+\subsection{The generalized assignment problem}\label{L19:sec:gap}
+
+\begin{definition}\label{L19:def:gap}
+An instance of the \emph{generalized assignment problem} has $n$ jobs and
+$m$ machines; job $j$ has size $p_{ij} \ge 0$ when it is scheduled on
+machine $i$. An \emph{assignment} is a map $\sigma \colon [n] \to [m]$.
+The \emph{load} of machine $i$ is
+$\operatorname{load}(i) \coloneqq \sum_{j : \sigma(j) = i} p_{ij}$, and the
+\emph{makespan} of $\sigma$ is $\max_{i \in [m]} \operatorname{load}(i)$.
+Moreover, we are given costs $c_{ij}$, and the \emph{assignment cost} of
+$\sigma$ is
+$\sum_{i,j} c_{ij} \, \one(\text{job } j \text{ is assigned to machine } i)$.
+\end{definition}
+
+We first try to minimize the makespan alone, ignoring the assignment
+costs; \cref{ch:L20} returns to them. Let $\mathrm{OPT}$ denote the
+minimum makespan.
+
+\paragraph{A first attempt.} The natural LP relaxation is
+\begin{equation}\label{L19:eq:lp1}
+\begin{aligned}
+  \text{minimize}\quad & L \\
+  \text{subject to}\quad & L \ge \sum_{j} p_{ij} x_{ij}
+    && \text{for all } i \in [m], \\
+  & \sum_{i} x_{ij} = 1 && \text{for all } j \in [n], \\
+  & x_{ij} \ge 0 && \text{for all } i, j .
+\end{aligned}
+\end{equation}
+It is not a good relaxation.
+
+\begin{example}\label{L19:ex:gap}
+Let there be a single job, of size $p_{i1} = 1$ on every machine $i$.
+Setting $x_{i1} = 1/m$ for all $i$ and $L = 1/m$ is feasible for
+\eqref{L19:eq:lp1}, but $\mathrm{OPT} = 1$. So the integrality gap of
+\eqref{L19:eq:lp1} is at least $m$.
+\end{example}
+
+\paragraph{Guessing the optimal makespan.} The fix is to guess the
+optimal load $L^*$ and to forbid every pair with $p_{ij} > L^*$, which no
+assignment of makespan $L^*$ can use. For $L^* \ge 0$, let
+$\mathrm{LP}(L^*)$ denote the feasibility problem
+\begin{equation}\label{L19:eq:lpT}
+\begin{aligned}
+  & \sum_{j} p_{ij} x_{ij} \le L^* && \text{for all } i \in [m], \\
+  & \sum_{i} x_{ij} \ge 1 && \text{for all } j \in [n], \\
+  & x_{ij} \ge 0 \ \text{ for all } i, j, \qquad
+    x_{ij} = 0 \ \text{ whenever } p_{ij} > L^* .
+\end{aligned}
+\end{equation}
+If $L^* \ge \mathrm{OPT}$, then $\mathrm{LP}(L^*)$ is feasible: the
+indicator vector of an optimal assignment is a solution, since every job
+of size $p_{ij}$ on machine $i$ satisfies
+$p_{ij} \le \operatorname{load}(i) \le \mathrm{OPT}$. We aim to turn a
+feasible solution of $\mathrm{LP}(L^*)$ into an assignment of makespan at
+most $2L^*$. \added{If the sizes are integers, then $\mathrm{OPT}$ is an
+integer, and since feasibility of $\mathrm{LP}(L^*)$ is monotone in $L^*$,
+a binary search over the integers finds the smallest integer $L^*$ for
+which $\mathrm{LP}(L^*)$ is feasible; this $L^*$ is at most
+$\mathrm{OPT}$, so an assignment of makespan at most $2L^*$ is a
+$2$-approximation.}
+
+For a solution $x$ of \eqref{L19:eq:lpT}, the \emph{support graph} of $x$
+is the bipartite graph on the machines and the jobs with an edge between
+machine $i$ and job $j$ whenever $x_{ij} > 0$. Every edge $ij$ of it has
+$p_{ij} \le L^*$.
+
+\paragraph{Approach 1: an acyclic support.} The first approach, due to
+Lenstra, Shmoys and Tardos~\cite{lenstra1990approximation}, uses a
+solution whose support graph is a forest. \added{If $p_{ij} = 0$ for some
+pair, we assign job $j$ to machine $i$ at the start, which changes no
+load and keeps the rest of $x$ feasible; so we may assume that
+$p_{ij} > 0$ for all $i, j$.}
+
+\begin{homework}\label{L19:hw:acyclic}
+Assume $p_{ij} > 0$ for all $i, j$. Show that \added{for every feasible
+solution $x$ of \eqref{L19:eq:lpT} there is a feasible solution $x'$ whose
+support graph is a forest and is contained in the support graph of $x$.}
+\end{homework}
+
+\begin{remark}\label{L19:rem:cycle}
+\added{An extreme point of the feasible region of \eqref{L19:eq:lpT}
+need not have an acyclic support. With two machines and three jobs, sizes
+$(p_{11}, p_{12}, p_{13}) = (1, 1, 2)$ and
+$(p_{21}, p_{22}, p_{23}) = (1, 2, 1)$, and $L^* = 2$, the solution with
+$x_{12} = x_{13} = 2/3$, $x_{21} = 1$, $x_{22} = x_{23} = 1/3$ and
+$x_{11} = 0$ is a vertex of \eqref{L19:eq:lpT} (the six tight constraints
+are linearly independent), and its support contains the cycle through
+machine~$1$, job~$2$, machine~$2$ and job~$3$.}
+\end{remark}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    mach/.style={draw, rectangle, minimum size=7pt, inner sep=0pt, fill=white},
+    job/.style={draw, circle, minimum size=4pt, inner sep=0pt, fill=white},
+    lab/.style={font=\footnotesize}]
+  \node[mach, minimum size=10pt] (c) at (0, 0) {};
+  \node[mach] (a) at (-1.0, 1.5) {};
+  \node[mach] (b) at (-2.4, 0.0) {};
+  \node[mach] (d) at (-2.0, -1.6) {};
+  \node[mach] (e) at (0.5, -2.0) {};
+  \node[mach] (f) at (1.8, -1.0) {};
+  \node[mach] (g) at (3.0, -1.8) {};
+  \node[mach] (h) at (3.8, 0.6) {};
+  \node[job] (j1) at (1.2, 0.9) {};
+  \node[job] (j2) at (0.2, 1.4) {};
+  \node[job] (j3) at (-1.1, 0.6) {};
+  \node[job] (j4) at (-0.9, -1.0) {};
+  \node[job] (j5) at (-0.1, -1.3) {};
+  \node[job] (j6) at (0.7, -1.0) {};
+  \node[job] (j7) at (2.8, -0.5) {};
+  \node[job] (j8) at (-3.3, -2.1) {};
+  \node[job] (j9) at (4.4, -0.3) {};
+  \node[job] (j10) at (4.8, 1.2) {};
+  \foreach \u/\v in {c/j1, c/j2, c/j3, c/j4, c/j5, c/j6, a/j3, b/j3, d/j4,
+      d/j8, e/j6, f/j6, f/j7, g/j7, h/j7, h/j9, h/j10}
+    \draw (\u) -- (\v);
+  \node[job] at (j1) {}; \node[job] at (j2) {}; \node[job] at (j3) {};
+  \node[job] at (j4) {}; \node[job] at (j5) {}; \node[job] at (j6) {};
+  \node[job] at (j7) {}; \node[job] at (j8) {}; \node[job] at (j9) {};
+  \node[job] at (j10) {};
+  \node[lab, right] at (j1) {$j_1$};
+  \node[lab, right] at (j2) {$j_2$};
+  \node[lab, below left] at (j3) {$j_3$};
+  \node[lab, above left] at (j4) {$j_4$};
+  \node[lab, below] at (j5) {$j_5$};
+  \node[lab, above right] at (j6) {$j_6$};
+  \node[lab, above] at (j7) {$j_7$};
+  \node[lab, left] at (j8) {$j_8$};
+  \node[lab, right] at (j9) {$j_9$};
+  \node[lab, right] at (j10) {$j_{10}$};
+\end{tikzpicture}
+\caption{A support graph that is a tree: squares are machines (the large
+one is adjacent to $j_1, \dots, j_6$) and circles are jobs. The jobs
+$j_1, j_2, j_5, j_8, j_9, j_{10}$ are leaves and go to their unique
+machine.}
+\label{L19:fig:forest}
+\end{figure}
+
+\begin{lemma}\label{L19:lem:forest}
+Let $x$ be a feasible solution of \eqref{L19:eq:lpT} whose support graph
+is a forest. Then there is an assignment, computable in polynomial time,
+in which every machine $i$ has load at most
+$\sum_j p_{ij} x_{ij} + L^* \le 2L^*$.
+\end{lemma}
+
+\begin{proof}
+Every job has degree at least $1$ in the support graph, since
+$\sum_i x_{ij} \ge 1$. Some jobs go only to a single machine, that is,
+they are leaves of the forest (in \cref{L19:fig:forest}: $j_1$, $j_2$,
+$j_5$, $j_8$, $j_9$ and $j_{10}$), and they are easy: a leaf job $j$ with
+unique neighbor $i$ has $x_{ij} = \sum_{i'} x_{i'j} \ge 1$, and we assign
+it to $i$, which adds $p_{ij} \le p_{ij} x_{ij}$ to the load of $i$.
+
+Delete the leaf jobs. In the remaining forest every job has degree at
+least $2$, so all jobs are internal nodes and the leaves are machines.
+Root each component at a machine, and assign each job to \added{one of its
+children}. A job has exactly one parent and at least two neighbors, so it
+has a child, which is a machine. \added{Every machine has at most one
+parent, so it receives at most one job in this step.} That job $j$ has
+$x_{ij} > 0$, hence $p_{ij} \le L^*$. So each machine gets at most one
+extra job, of size at most $\max_{j : x_{ij} > 0} p_{ij} \le L^*$, and the
+load of machine $i$ is at most
+$\sum_j p_{ij} x_{ij} + L^* \le 2L^*$.
+\end{proof}
+
+\paragraph{Approach 2: the bipartite matching polytope.} Another approach,
+due to Shmoys and Tardos~\cite{shmoys1993approximation}, uses the
+integrality of the bipartite matching polytope.
+
+\begin{fact}\label{L19:fact:matching}
+Let $H$ be a bipartite graph with sides $U$ and $J$ and edge set $E(H)$,
+and let
+\[
+  K(H) \coloneqq \Bigl\{ y \in \R^{E(H)}_{\ge 0} :
+    \sum_{u : uj \in E(H)} y_{uj} \ge 1 \text{ for all } j \in J,\
+    \sum_{j : uj \in E(H)} y_{uj} \le 1 \text{ for all } u \in U \Bigr\} .
+\]
+Every vertex (extreme point) of $K(H)$ is integral, that is, lies in
+$\{0, 1\}^{E(H)}$. Since $K(H)$ is a bounded polytope, every $y \in K(H)$ is
+a convex combination of integral points of $K(H)$.
+\end{fact}
+
+An integral point of $K(H)$ is a set of edges that covers every vertex of
+$J$ at least once and every vertex of $U$ at most once. When $H$ is the
+support graph of a given $y \in K(H)$, which amounts to imposing
+$y_{uj} = 0$ on all other pairs, these integral points use only pairs in
+the support of $y$.
+
+To use this, we must deal with the constraints
+$\sum_j p_{ij} x_{ij} \le L^*$ of \eqref{L19:eq:lpT}, whose coefficients
+are not all $1$. So we do the following.
+
+\begin{definition}\label{L19:def:mini}
+Let $x$ be a feasible solution of \eqref{L19:eq:lpT}. Each machine $i$
+gets some \emph{mass} $M_i \coloneqq \sum_j x_{ij}$. Split machine $i$
+into $\lceil M_i \rceil$ \emph{mini-machines}
+$i_1, \dots, i_{\lceil M_i \rceil}$; for example, $M_i = 3.5$ gives four
+mini-machines. Sort the jobs $j$ with $x_{ij} > 0$
+in order of decreasing $p_{ij}$ (so the order differs from machine to
+machine), and pour their amounts $x_{ij}$, in this order, into the
+mini-machines: one unit into $i_1$, one unit into $i_2$, and so on, and
+the remaining $\added{M_i - (\lceil M_i \rceil - 1)}$ into the last one; a job
+whose amount straddles two mini-machines is split between them. Let
+$y_{i_s j} \ge 0$ be the amount of job $j$ poured into mini-machine
+$i_s$.
+\end{definition}
+
+\begin{example}\label{L19:ex:mini}
+Let machine $i$ carry four jobs with
+$p_{i1} \ge p_{i2} \ge p_{i3} \ge p_{i4}$ and
+$x_{i1}, x_{i2}, x_{i3}, x_{i4} = 0.6, 0.5, 0.4, 0.9$, so $M_i = 2.4$ and
+there are three mini-machines (\cref{L19:fig:mini}). Mini-machine $i_1$
+receives $0.6$ of job~$1$ and $0.4$ of job~$2$; mini-machine $i_2$
+receives $0.1$ of job~$2$, $0.4$ of job~$3$ and $0.5$ of job~$4$; and
+$i_3$ receives the remaining $0.4$ of job~$4$.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    mach/.style={draw, rectangle, minimum size=7pt, inner sep=0pt, fill=white},
+    job/.style={draw, circle, minimum size=4pt, inner sep=0pt, fill=white},
+    lab/.style={font=\footnotesize},
+    val/.style={font=\scriptsize, fill=white, inner sep=1pt}]
+  \foreach \k/\yy in {1/3, 2/2, 3/1, 4/0}
+    \node[job] (a\k) at (0, \yy) {};
+  \node[mach] (i) at (3, 1.5) {};
+  \node[lab, right] at (i.east) {$i$};
+  \foreach \k/\v in {1/0.6, 2/0.5, 3/0.4, 4/0.9}
+    \draw (a\k) -- node[val, pos=0.3] {$\v$} (i);
+  \foreach \k in {1,2,3,4} \node[lab, left] at (a\k) {$j = \k$};
+  \node[lab] at (1.5, -0.8) {the solution $x$};
+  \draw[-{Stealth}] (4.0, 1.5) -- (5.0, 1.5);
+  \foreach \k/\yy in {1/3, 2/2, 3/1, 4/0}
+    \node[job] (b\k) at (6, \yy) {};
+  \node[mach] (i1) at (9, 2.8) {};
+  \node[mach] (i2) at (9, 1.5) {};
+  \node[mach] (i3) at (9, 0.2) {};
+  \node[lab, right] at (i1.east) {$i_1$};
+  \node[lab, right] at (i2.east) {$i_2$};
+  \node[lab, right] at (i3.east) {$i_3$};
+  \draw (b1) -- node[val, pos=0.3] {$0.6$} (i1);
+  \draw (b2) -- node[val, pos=0.3] {$0.4$} (i1);
+  \draw (b2) -- node[val, pos=0.7] {$0.1$} (i2);
+  \draw (b3) -- node[val, pos=0.3] {$0.4$} (i2);
+  \draw (b4) -- node[val, pos=0.7] {$0.5$} (i2);
+  \draw (b4) -- node[val, pos=0.3] {$0.4$} (i3);
+  \foreach \k in {1,2,3,4} \node[lab, left] at (b\k) {$j = \k$};
+  \node[lab] at (7.5, -0.8) {the solution $y$};
+\end{tikzpicture}
+\caption{The splitting of \cref{L19:ex:mini}: machine $i$ with mass
+$M_i = 2.4$ becomes three mini-machines; the jobs are sorted by
+decreasing size $p_{i1} \ge p_{i2} \ge p_{i3} \ge p_{i4}$.}
+\label{L19:fig:mini}
+\end{figure}
+
+\begin{lemma}\label{L19:lem:mini}
+The amounts $y$ of \cref{L19:def:mini} satisfy the following.
+\begin{enumerate}
+\item For every job $j$, the total amount of $j$ over all mini-machines
+  is $\sum_i x_{ij} \ge 1$.
+\item Every mini-machine receives total amount at most $1$, and every
+  mini-machine other than the last one of its machine receives exactly
+  $1$.
+\item For $s \ge 2$, every job with $y_{i_s j} > 0$ has size $p_{ij}$ at
+  most the size of every job with $y_{i_{s-1} j'} > 0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Parts 1 and 2 hold because the pouring preserves each amount $x_{ij}$ and
+fills the mini-machines one unit at a time. Part 3 holds because the jobs
+are poured in order of decreasing size, so the jobs that reach $i_s$ come
+no earlier in this order than those that reach $i_{s-1}$.
+\end{proof}
+
+So the new instance has each job going fractionally to at least one unit
+of mini-machines in total, and each mini-machine getting at most one unit
+of mass. Let $H$ be the bipartite graph between the mini-machines and the
+jobs with an edge $i_s j$ whenever $y_{i_s j} > 0$; then $y \in K(H)$, and
+$y_{i_s j} = 0$ for many of the pairs.
+
+\begin{theorem}[Shmoys and Tardos~{\cite{shmoys1993approximation}}]\label{L19:thm:st}
+Given a feasible solution $x$ of \eqref{L19:eq:lpT}, one can find in
+polynomial time an assignment in which every machine $i$ has load at
+most $\sum_j p_{ij} x_{ij} + L^* \le 2L^*$.
+\end{theorem}
+
+\begin{proof}
+By \cref{L19:fact:matching}, $y$ is a convex combination of integral
+points of $K(H)$, and such a point $z$ can be found in polynomial time
+(as a vertex of $K(H)$). In $z$, each mini-machine gets at most one job,
+and each job goes to at least one mini-machine; assign each job to one of
+them, and to the machine $i$ that this mini-machine belongs to. Every edge
+used has $y_{i_s j} > 0$, so $x_{ij} > 0$ and $p_{ij} \le L^*$.
+
+It remains to bound the load of machine $i$. It receives at most one job
+from each of its mini-machines. The job on $i_1$ has size at most
+$\max_{j : x_{ij} > 0} p_{ij} \le L^*$. For $s \ge 2$, by part~3 of
+\cref{L19:lem:mini}, the job on $i_s$ is no larger than any job that
+reaches $i_{s-1}$, and by part~2 the mini-machine $i_{s-1}$ is full, so
+the size of the job on $i_s$ is at most the weighted average
+$\sum_j p_{ij} y_{i_{s-1} j}$ of the sizes on $i_{s-1}$. Summing over
+$s \ge 2$, the jobs on all mini-machines of $i$ except the first have
+total size at most
+\[
+  \sum_{s=1}^{\lceil M_i \rceil - 1} \sum_j p_{ij} y_{i_s j}
+  \le \sum_{s=1}^{\lceil M_i \rceil} \sum_j p_{ij} y_{i_s j}
+  = \sum_j p_{ij} x_{ij} \le L^*,
+\]
+the fractional load of $i$. Hence the load of $i$ is at most
+$\sum_j p_{ij} x_{ij} + L^* \le 2L^*$.
+\end{proof}
+
+\subsection{Lessons}\label{L19:sec:lessons}
+
+Three ideas carried this lecture. The structure of LP solutions helped:
+an acyclic support, or the integrality of the bipartite matching
+polytope. It is useful to add inequalities that strengthen the LP, such
+as the exponentially many constraints \eqref{L19:eq:parallel}, or even
+the simple constraints $x_{ij} = 0$ whenever $p_{ij} > L^*$. And guessing
+a parameter of the optimal solution, such as its makespan $L^*$, can be
+useful.
+
+\Cref{ch:L20} uses the structure of optimal LP solutions once again, in a
+different way. Systematic ways to add valid constraints and strengthen an
+LP automatically include hierarchies, lift-and-project methods and
+knapsack cover inequalities; \cref{ch:L21} begins the study of
+hierarchies.

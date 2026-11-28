@@ -1,0 +1,762 @@
+\section{Gaussian Elimination, Linear Systems, and Related Topics}\label{ch:L24}
+\chaptersource{Lecture of October 25, 2021, by Anupam Gupta. Based on the handwritten notes of Pravesh K.~Kothari and Anupam Gupta.}
+
+The algorithms of this course use a few numerical primitives as black
+boxes: eigenvalue computations, linear and semidefinite programming, and
+the solution of linear systems. Their inputs or outputs are often real
+numbers, while a computer works with finitely many bits. This lecture asks
+what it takes to implement these primitives on a digital computer. After
+a warning example (the sum of square roots problem), we show that linear
+systems and linear programs with rational data have solutions of
+polynomial bit size, by Cramer's rule, whereas eigenvalues can be
+irrational and optimal solutions of semidefinite programs can need
+exponentially many bits. We then analyze Gaussian elimination: it uses
+$O(n^3)$ arithmetic operations and, by a lemma of
+Edmonds~\cite{edmonds1967systems}, every nonzero entry of the matrices it
+produces is a ratio of two determinants of submatrices of the input, so its
+running time is polynomial in the bit size of the input.
+
+\subsection{Computing with real numbers}\label{L24:sec:real}
+
+The algorithms of the earlier lectures rest on a few basic techniques: eigenvalues of
+matrices (Cheeger's inequality, \cref{ch:L08}), semidefinite programs
+(max-cut, \cref{ch:L04}), linear programs (set cover, \cref{ch:L02}), the
+Cholesky decomposition of a positive semidefinite matrix, and the
+solution of systems of linear equations (satisfiable instances of unique
+games, \cref{ch:L16}). In several of these applications the inputs, the
+outputs, or both were real numbers. Our computers, and our models of
+them, are digital. Every algorithm should eventually run on a word RAM
+machine, which has
+\begin{enumerate}
+  \item a random access memory,
+  \item a word size $w = \Theta(\log n)$ bits, where $n$ is the input size,
+    and
+  \item arithmetic operations on $w$-bit integers in $O(1)$ time.
+\end{enumerate}
+Such a machine cannot store a real number. The best we can do is to
+approximate real numbers by rationals and control the error. Making this
+work can be easy, nontrivial or impossible, depending on the problem.
+
+It is often assumed instead that basic operations on real numbers take
+$O(1)$ time, a model called the \emph{real RAM}. One might hope that such
+operations can be implemented on Turing machines or digital computers
+with a polynomial slowdown, which would make the model a harmless
+convenience. The question is which operations count as basic. Addition
+and multiplication certainly do. Division, square roots, rounding to
+integers and the modulus operation are less clear: some combinations of
+these operations appear to make the model unreasonably powerful, able to
+solve PSPACE-complete problems in polynomial time. Even if we keep only
+the arithmetic operations, the model has problems, as the following
+example shows.
+
+\begin{definition}\label{L24:def:sosr}
+In the \emph{sum of square roots problem}, we are given nonnegative integers
+$a_1, \dots, a_n$ and $b_1, \dots, b_n$, and we must decide whether
+$\sum_{i=1}^n \sqrt{a_i} < \sum_{i=1}^n \sqrt{b_i}$.
+\end{definition}
+
+\begin{example}\label{L24:ex:perimeter}
+Given two polygons in the plane whose vertices have integer coordinates,
+we want to decide which one has the larger perimeter. Let the first
+polygon have vertices $(x_1, y_1), \dots, (x_n, y_n)$ and the second have
+vertices $(u_1, v_1), \dots, (u_n, v_n)$, in order, and set
+$(x_0, y_0) \coloneqq (x_n, y_n)$ and $(u_0, v_0) \coloneqq (u_n, v_n)$.
+The first polygon has the smaller perimeter if and only if
+\[
+  \sum_{i=1}^n \sqrt{(x_i - x_{i-1})^2 + (y_i - y_{i-1})^2}
+  < \sum_{i=1}^n \sqrt{(u_i - u_{i-1})^2 + (v_i - v_{i-1})^2},
+\]
+which is an instance of the sum of square roots problem. The same comparisons
+arise in the Euclidean traveling salesman problem and in Euclidean
+shortest path problems.
+\end{example}
+
+On a real RAM, the sum of square roots problem takes $O(n)$ time. Its
+complexity in the bit model is open. There is a polynomial-space
+algorithm, and the problem is known to lie in the fourth level of the
+counting hierarchy, $\mathrm{P}^{\mathrm{PP}^{\mathrm{PP}^{\mathrm{PP}}}}$
+(Allender, B\"urgisser, Kjeldgaard-Pedersen and
+Miltersen~\cite{allender2009complexity}), but it is not even known to lie
+in NP. Bl\"omer~\cite{blomer1991computing} gave a polynomial-time
+randomized algorithm that decides whether two such sums are equal, but it
+cannot decide which sum is larger. The moral is that we must be careful
+about numerical issues; we cannot expect them to work themselves out.
+
+\subsection{Rational inputs and the size of solutions}\label{L24:sec:rational}
+
+From now on, all input numbers are rationals, and a rational is described
+by a pair of integers. Throughout this lecture, $\log$ denotes the
+logarithm to base $2$. For a real number $r \ge 0$, we say that an
+integer $p$ has \emph{at most $r$ bits} if $\abs{p} < 2^r$ (the sign is
+stored separately). A rational number has at most $r$ bits if it can be
+written as $p/q$ with integers $p$ and $q \ge 1$ that both have at most
+$r$ bits.
+
+\begin{lemma}\label{L24:lem:arith}
+Let $p_1/q_1$ and $p_2/q_2$ be rationals whose numerators and
+denominators are integers with at most $\beta$ bits. Then their sum,
+their product and, if $p_2 \ne 0$, their quotient are rationals with at
+most $2\beta + 2$ bits, and they can be computed in time polynomial in
+$\beta$.
+\end{lemma}
+
+\begin{proof}
+We have
+\[
+  \frac{p_1}{q_1} + \frac{p_2}{q_2} = \frac{p_1 q_2 + p_2 q_1}{q_1 q_2},
+  \qquad
+  \frac{p_1}{q_1} \cdot \frac{p_2}{q_2} = \frac{p_1 p_2}{q_1 q_2},
+  \qquad
+  \frac{p_1 / q_1}{p_2 / q_2} = \frac{p_1 q_2}{q_1 p_2},
+\]
+where in the quotient we move the sign of $p_2$ to the numerator. Every
+product of two integers with at most $\beta$ bits has absolute value less
+than $2^{2\beta}$, and $\abs{p_1 q_2 + p_2 q_1} < 2^{2\beta + 1}$. The
+integer multiplications and additions take time polynomial in $\beta$.
+\end{proof}
+
+We now look at the primitives one by one.
+
+\paragraph{Linear systems.}
+Given $A \in \Q^{n \times n}$ and $b \in \Q^n$, we want to find
+$x \in \Q^n$ with $Ax = b$, if one exists. The first question is whether
+there is always a solution that can be written down with polynomially
+many bits.
+
+\begin{fact}[Cramer's rule]\label{L24:fact:cramer}
+Let $A \in \Q^{n \times n}$ be \added{nonsingular} and $b \in \Q^n$. For
+$i \in [n]$, let $A_i$ be the matrix obtained from $A$ by replacing its
+$i$-th column with $b$. Then the unique solution of $Ax = b$ is given by
+\[
+  x_i = \frac{\det(A_i)}{\det(A)} \qquad (i \in [n]).
+\]
+\end{fact}
+
+\begin{proposition}\label{L24:prop:det}
+Let $A \in \Z^{n \times n}$ have entries that are integers with at most
+$\beta$ bits. Then $\det(A)$ is an integer with at most
+$n \log n + \added{n \beta}$ bits.
+\end{proposition}
+
+\begin{proof}
+By the definition of the determinant as a sum over the permutations
+$\sigma$ of $[n]$,
+\[
+  \det(A) = \sum_{\sigma} \operatorname{sgn}(\sigma)
+    \prod_{i=1}^n A(i, \sigma(i)).
+\]
+Each of the $n!$ products has absolute value less than $2^{\beta n}$, so
+\[
+  \abs{\det(A)} < n! \, 2^{\beta n} \le 2^{n \log n + n \beta},
+\]
+since $n! \le n^n$. It is an integer because the entries of $A$ are.
+\end{proof}
+
+\begin{corollary}\label{L24:cor:cramer}
+Let $A \in \Z^{n \times n}$ be nonsingular and $b \in \Z^n$, with all
+entries integers of at most $\beta$ bits. Then each coordinate of the
+solution of $Ax = b$ is a ratio of two integers with at most
+$n \log n + n \beta$ bits. In particular the solution can be written with
+$O(n^2 \log n + n^2 \beta)$ bits, which is polynomial in the input size.
+\end{corollary}
+
+\begin{proof}
+Apply \cref{L24:prop:det} to $A$ and to each $A_i$ in
+\cref{L24:fact:cramer}; the entries of $A_i$ are entries of $A$ or of $b$.
+\end{proof}
+
+\begin{remark}\label{L24:rem:singular}
+\added{If $A$ is singular and $Ax = b$ has a solution, there is still a
+solution of the same size. For $I, J \subseteq [n]$, write $A[I, J]$ for
+the submatrix of $A$ with rows in $I$ and columns in $J$. Let
+$r = \rank A$, and choose sets $I, J \subseteq [n]$ of size $r$ such
+that $A[I, J]$ is nonsingular. Then the rows of $A$ indexed by
+$I$ form a basis of the row space of $A$, and since the system is
+consistent, every equation of $Ax = b$ is a linear combination of the
+equations indexed by $I$. Hence setting $x_j = 0$ for $j \notin J$ and
+solving $A[I, J]\, x_J = b_I$ by Cramer's rule gives a solution of
+$Ax = b$, and \cref{L24:cor:cramer} applies to $A[I, J]$.}
+\end{remark}
+
+If the entries of $A$ are rationals rather than integers, we clear
+denominators first.
+
+\begin{lemma}\label{L24:lem:denominators}
+Let $r_1, \dots, r_N$ be rationals with at most $\beta$ bits, and let $D$
+be the product of their denominators. Then $D$ is a positive integer with
+at most $N\beta$ bits, and each $D r_k$ is an integer with at most
+$N\beta$ bits.
+\end{lemma}
+
+\begin{proof}
+Write $r_k = p_k / q_k$ with $\abs{p_k}, q_k < 2^\beta$. Then
+$D = \prod_k q_k < 2^{N\beta}$, and
+$D r_k = p_k \prod_{l \ne k} q_l$ is an integer of absolute value less
+than $2^{\beta} \cdot 2^{(N-1)\beta}$.
+\end{proof}
+
+For the $n^2$ entries of $A$, multiplying all entries by $D$ turns
+rationals with at most $\beta$ bits into integers with at most
+$n^2 \beta$ bits, a polynomial blowup of the bit complexity.
+\added{For the system $Ax = b$, we multiply both sides by the product of
+the denominators of all $n^2 + n$ entries of $A$ and $b$; this does not
+change the solutions, and gives an integer system with entries of at most
+$(n^2 + n)\beta$ bits.}
+
+\paragraph{Eigenvalues.}
+Even integer matrices can have irrational eigenvalues.
+
+\begin{example}\label{L24:ex:irrational}
+The matrix $A = \begin{pmatrix} 1 & 1 \\ 1 & -1 \end{pmatrix}$ has
+characteristic polynomial $\lambda^2 - 2$, so its eigenvalues are
+$\pm \sqrt{2}$. They cannot be written down exactly as rationals.
+\end{example}
+
+So for eigenvalues we must resort to approximation. An approximation
+within $\varepsilon$ is short: let $t = \lceil \log(1/\varepsilon) \rceil$;
+a real number $\lambda$ is within $2^{-t} \le \varepsilon$ of the
+rational $p / 2^t$, where $p$ is an integer nearest to $2^t \lambda$.
+\added{Its numerator has absolute value at most $2^t \abs{\lambda} + 1$.
+If $\lambda$ is an eigenvalue of a matrix in $\Z^{n \times n}$ whose
+entries have at most $\beta$ bits, then $\abs{\lambda} < n 2^{\beta}$
+(the absolute value of an eigenvalue is at most the largest absolute row
+sum), so the approximation has
+$O(\log(1/\varepsilon) + \beta + \log n)$ bits.}
+
+\paragraph{Linear programs.}
+Consider a linear program of the form
+\begin{equation}\label{L24:eq:lpbox}
+  \max \; c^{\top} x \quad \text{subject to} \quad
+  Ax \le b, \quad 0 \le x_i \le R \text{ for all } i \in [n],
+\end{equation}
+where $A \in \Q^{m \times n}$, $b \in \Q^m$, $c \in \Q^n$, and $R$ is a
+positive integer with $\mathrm{poly}(n)$ bits.
+
+\begin{fact}\label{L24:fact:lpbits}
+If the linear program \eqref{L24:eq:lpbox} is feasible, then it has an
+optimal solution whose coordinates are rationals with
+$\mathrm{poly}(n, m, \beta)$ bits, where $\beta$ bounds the number of bits
+of the entries of $A$ and $b$.
+\end{fact}
+
+The constraints $0 \le x_i \le R$ form a \emph{bounding box}. Not every
+linear program comes with one, but in our applications $R = 1$ often
+works.
+
+A linear program can also be written in \emph{equational form}
+\begin{equation}\label{L24:eq:lpeq}
+  \max \; \{ c^{\top} x : x \in K \}, \qquad
+  K \coloneqq \{ x \in \R^n : Ax = b, \ x \ge 0 \},
+\end{equation}
+where now $A \in \Q^{m \times n}$, $b \in \Q^m$ and $c \in \Q^n$. Let
+$M = \begin{pmatrix} A \\ I \end{pmatrix} \in \Q^{(m+n) \times n}$ and
+$d = \begin{pmatrix} b \\ 0 \end{pmatrix} \in \Q^{m+n}$, so that the
+constraints of $K$ say that $Mx$ agrees with $d$ in the first $m$
+coordinates and $x \ge 0$. For $B \subseteq [m+n]$, let $M_B$ be the
+submatrix of $M$ with the rows indexed by $B$, and $d_B$ the subvector of
+$d$ indexed by $B$.
+
+\begin{definition}\label{L24:def:bfs}
+A point $x^* \in K$ is a \emph{basic feasible solution} of
+\eqref{L24:eq:lpeq} if there is a set $B \subseteq [m+n]$ with
+$\abs{B} = n$, called a \emph{basis}, such that $M_B$ is nonsingular and
+$M_B x^* = d_B$. In words, $n$ linearly independent constraints are tight
+at $x^*$ and define it.
+\end{definition}
+
+\begin{theorem}[Fundamental theorem of linear programming~{\cite{matousek2007understanding}}]\label{L24:thm:bfs}
+If $K$ is nonempty and the optimal value of \eqref{L24:eq:lpeq} is
+bounded, then there is a basic feasible solution $x^*$ that achieves the
+optimum.
+\end{theorem}
+
+By Cramer's rule, $x^* = M_B^{-1} d_B$ has polynomially bounded bit
+complexity: after clearing denominators (\cref{L24:lem:denominators}),
+each coordinate is a ratio of two determinants of matrices built from
+the input, and \cref{L24:prop:det} bounds them. This shows that linear
+programming is in NP: if the optimal value is bounded and at least a
+given rational $t$, the optimal basic feasible solution $x^*$ certifies
+this, and it can be checked exactly in polynomial time. \added{If the
+optimal value is unbounded, a certificate is a basic feasible solution of
+the program with variables $(x, s) \ge 0$, constraints $Ax = b$ and
+$c^{\top} x - s = t$, and objective $0$; this program is feasible, so
+such a solution exists by \cref{L24:thm:bfs}.}
+
+\added{The same argument proves \cref{L24:fact:lpbits}. The feasible
+region of \eqref{L24:eq:lpbox} is nonempty and bounded, so the maximum is
+attained at a vertex, and a vertex is the unique solution of $n$
+linearly independent constraints, taken from the rows of $Ax \le b$,
+$x \ge 0$ and $x \le R\one$, that are tight at it. Cramer's rule applied
+to these $n$ equations, after clearing denominators, gives coordinates
+with $\mathrm{poly}(n, \beta)$ bits.}
+
+\paragraph{Semidefinite programs.}
+Semidefinite programs have two kinds of problems. First, they capture
+eigenvalue problems. For a symmetric matrix $A$, the program
+\[
+  \min \; t \quad \text{subject to} \quad tI - A \succeq 0
+\]
+has optimal value $\lmax(A)$, since $tI - A \succeq 0$ holds exactly when
+$t \ge \lmax(A)$. For the matrix of \cref{L24:ex:irrational} the optimum
+is $\sqrt{2}$, so optimal solutions may be irrational. Second, even when
+the optimal solution is integral, its bit complexity may be exponential in
+the input size.
+
+\begin{example}\label{L24:ex:sdpdoubly}
+Let $n \ge 1$, and consider the semidefinite program in the variables
+$x_1, \dots, x_n$ that minimizes $x_n$ subject to the block diagonal
+constraint
+\[
+  \begin{pmatrix}
+    1 & 2 \\ 2 & x_1
+  \end{pmatrix} \oplus
+  \begin{pmatrix}
+    1 & x_1 \\ x_1 & x_2
+  \end{pmatrix} \oplus
+  \begin{pmatrix}
+    1 & x_2 \\ x_2 & x_3
+  \end{pmatrix} \oplus \dots \oplus
+  \begin{pmatrix}
+    1 & x_{n-1} \\ x_{n-1} & x_n
+  \end{pmatrix} \succeq 0 .
+\]
+A block diagonal matrix is positive semidefinite if and only if each block
+is, and a matrix $\bigl(\begin{smallmatrix} 1 & y \\ y & z
+\end{smallmatrix}\bigr)$ is positive semidefinite if and only if
+$z \ge y^2$. Hence the constraint says $x_1 \ge 4$ and
+$x_{i+1} \ge x_i^2$ for $1 \le i \le n-1$, so every feasible point
+satisfies $x_t \ge 2^{2^t}$ for all $t$, by induction on $t$. The point
+$x_t = 2^{2^t}$ is feasible, so the optimal value is $2^{2^n}$. Writing
+it down takes $2^n + 1$ bits, while the constraint matrix has only $O(n)$
+nonzero entries, each a small constant or a variable.
+\end{example}
+
+In general this is bad news for semidefinite programs: we must also argue
+that the solutions we want have polynomially bounded bit complexity, and
+that we can afford to work with approximations to them.
+
+\subsection{Gaussian elimination}\label{L24:sec:ge}
+
+We now give an algorithm that solves linear systems over $\Q$ in time
+polynomial in the size of the input. By \cref{L24:lem:denominators}, we
+may assume integer data: the input is a matrix $A = (a_{ij}) \in
+\Z^{n \times n}$ and a vector $b \in \Z^n$ whose entries are integers with
+at most $\beta$ bits, and the goal is to find $x$ with $Ax = b$, if one
+exists.
+
+\begin{lemma}\label{L24:lem:rowops}
+The following operations do not change the set of solutions of $Ax = b$:
+\begin{enumerate}
+  \item multiplying an equation by a nonzero scalar $s$, that is,
+    replacing $\sum_j a_{ij} x_j = b_i$ by
+    $\sum_j s a_{ij} x_j = s b_i$;
+  \item subtracting a multiple of one equation from another equation;
+  \item reordering the equations.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Each operation is undone by an operation of the same kind (multiplying
+by $1/s$, adding the multiple back, reordering back), and each operation
+maps solutions to solutions.
+\end{proof}
+
+The idea of Gaussian elimination is to subtract suitable multiples of
+the first equation from all the others, which makes the first column zero
+in rows $2, \dots, n$. Then we subtract suitable multiples of the second
+equation to make the second column zero in rows $3, \dots, n$, and so on.
+
+\begin{algorithm}[Gaussian elimination without pivoting]\label{L24:alg:ge}
+Set $A^{(0)} \coloneqq A$ and $b^{(0)} \coloneqq b$. For
+$k = 1, 2, \dots, n$, if $a^{(k-1)}_{kk} \ne 0$, obtain $A^{(k)}$ and
+$b^{(k)}$ from $A^{(k-1)}$ and $b^{(k-1)}$ by subtracting
+$a^{(k-1)}_{ik} / a^{(k-1)}_{kk}$ times equation $k$ from equation $i$,
+for each $i = k+1, \dots, n$. Here $a^{(k)}_{ij}$ denotes the $(i,j)$
+entry of $A^{(k)}$.
+\end{algorithm}
+
+Step $k$ makes column $k$ zero below the diagonal. It changes only
+rows $k+1, \dots, n$, by subtracting multiples of row $k$, which is zero
+in columns $1, \dots, k-1$, so the zeros created in earlier steps stay
+zero.
+Step $n$ changes nothing. At the end,
+$A^{(n)}$ is upper triangular:
+\[
+  A^{(n)} x = b^{(n)}, \qquad
+  A^{(n)} =
+  \begin{pmatrix}
+    a^{(n)}_{11} & a^{(n)}_{12} & \cdots & a^{(n)}_{1n} \\
+    0 & a^{(n)}_{22} & \cdots & a^{(n)}_{2n} \\
+    \vdots & \ddots & \ddots & \vdots \\
+    0 & \cdots & 0 & a^{(n)}_{nn}
+  \end{pmatrix}.
+\]
+By \cref{L24:lem:rowops}, this system has the same solutions as
+$Ax = b$, and it is easy to solve by \emph{back substitution}: the last
+equation gives $x_n = b^{(n)}_n / a^{(n)}_{nn}$; substituting $x_n$ into
+the second to last equation gives $x_{n-1}$; and so on, with
+\[
+  x_i = \frac{1}{a^{(n)}_{ii}} \Bigl( b^{(n)}_i
+    - \sum_{j = i+1}^{n} a^{(n)}_{ij} x_j \Bigr)
+  \qquad (i = n, n-1, \dots, 1).
+\]
+
+\paragraph{Pivots.}
+So far we have assumed that $a_{11} \mathrel{\added{\ne}} 0$, then that
+$a^{(1)}_{22} \mathrel{\added{\ne}} 0$ for the matrix $A^{(1)}$ obtained after zeroing the
+first column, and so on. The entry $a^{(k-1)}_{kk}$ by which step $k$
+divides is the \emph{pivot}. Suppose that $a^{(k-1)}_{kk} = 0$.
+\begin{enumerate}
+  \item If some equation $i$ with $k \le i \le n$, that is, row $i$ of
+    $A^{(k-1)}$, has a nonzero entry in column $k$, we swap rows $i$ and
+    $k$, so that this row becomes row $k$ of $A^{(k-1)}$.
+  \item If all rows $i$ with $k \le i \le n$ have a zero in column $k$,
+    but some column $j$ with $k < j \le n$ has a nonzero entry in such a
+    row, we swap columns $j$ and $k$, and then rows as in the first case.
+  \item If the whole block of $A^{(k-1)}$ with rows $k \le i \le n$ and
+    columns $k \le j \le n$ is zero, we stop. Equations $k, \dots, n$ now
+    read $0 = b^{(k-1)}_i$. \added{If one of these right-hand sides is
+    nonzero, the system has no solution.} Otherwise $x_k, \dots, x_n$
+    can be chosen freely, and back substitution in the first $k-1$
+    equations, whose coefficient matrix is upper triangular with nonzero
+    diagonal, determines $x_1, \dots, x_{k-1}$. We have identified the
+    affine subspace of solutions.
+\end{enumerate}
+A row swap reorders the equations, and a column swap renames the
+variables, so neither affects the solutions beyond renaming.
+
+\begin{proposition}\label{L24:prop:ops}
+Gaussian elimination, followed by back substitution, uses $O(n^3)$
+arithmetic operations.
+\end{proposition}
+
+\begin{proof}
+Step $k$ involves at most $n$ divisions (one multiplier
+$a^{(k-1)}_{ik} / a^{(k-1)}_{kk}$ per row $i > k$) and, for each row
+$i > k$ and each of the at most $n$ columns $j > k$ of $A$ and the
+right-hand side, one multiplication and one subtraction: \added{at most
+$n^2$ multiplications and $n^2$ subtractions} in all. Hence each step
+uses $O(n^2)$ arithmetic operations, and the $n$ steps use $O(n^3)$.
+Finding a nonzero pivot takes $O(n^2)$ comparisons per step. Back
+substitution computes $x_i$ with $O(n - i + 1)$ operations, so it takes
+$O(1) + O(2) + \dots + O(n) = O(n^2)$ operations in all.
+\end{proof}
+
+\subsection{Bit complexity of Gaussian elimination}\label{L24:sec:bits}
+
+\Cref{L24:prop:ops} counts arithmetic operations, but this is not yet the
+running time. In the first step we do arithmetic on numbers with $\beta$
+bits, which takes $\mathrm{poly}(\beta)$ time per operation. The later
+steps work with the entries of $A^{(k)}$, and we must bound their size.
+
+Throughout this subsection, we consider elimination without swaps, and
+whenever we speak of $A^{(k)}$ we assume that $a^{(t-1)}_{tt} \ne 0$ for
+$t = 1, \dots, k$; we return to swaps in \cref{L24:rem:pivoting}. Step
+$k$ changes only rows $k+1, \dots, n$, and the row that it subtracts
+(row $k$) is zero in columns $1, \dots, k-1$. Hence, by induction on $k$,
+\begin{equation}\label{L24:eq:frozen}
+  a^{(k)}_{ij} = a^{(k-1)}_{ij} \quad \text{for } i \le k,
+  \qquad\text{and}\qquad
+  a^{(k)}_{ij} = 0 \quad \text{for } i > k \text{ and } j \le k .
+\end{equation}
+So row $i$ does not change after step $i - 1$, and column $j$ is zero
+below the diagonal from step $j$ on. For $i \ge k+1$ and $j \ge k$,
+step $k$ sets
+\[
+  a^{(k)}_{ij} = a^{(k-1)}_{ij}
+    - a^{(k-1)}_{kj} \cdot \frac{a^{(k-1)}_{ik}}{a^{(k-1)}_{kk}},
+\]
+which ensures $a^{(k)}_{ik} = 0$ for all $i \ge k+1$. Equivalently,
+\begin{equation}\label{L24:eq:twobytwo}
+  a^{(k)}_{ij}
+  = \frac{a^{(k-1)}_{ij} a^{(k-1)}_{kk} - a^{(k-1)}_{kj} a^{(k-1)}_{ik}}
+         {a^{(k-1)}_{kk}}
+  = \frac{1}{a^{(k-1)}_{kk}} \det
+    \begin{pmatrix}
+      a^{(k-1)}_{kk} & a^{(k-1)}_{kj} \\
+      a^{(k-1)}_{ik} & a^{(k-1)}_{ij}
+    \end{pmatrix}
+  \qquad (i \ge k+1, \ j \ge k).
+\end{equation}
+
+The product $a^{(k-1)}_{kj} a^{(k-1)}_{ik}$ in \eqref{L24:eq:twobytwo}
+multiplies two entries of $A^{(k-1)}$, so the bit complexity can double
+in each step. The best bound that this recursion gives is that the entries
+of $A^{(n)}$ have about $2^n \beta$ bits, which would mean exponentially
+large numbers. This naive bound is pessimistic. The key observation is the
+following lemma of Edmonds~\cite{edmonds1967systems}. As in
+\cref{L24:rem:singular}, $A[S, C]$ is the submatrix of $A$ with rows in
+$S$ and columns in $C$; let $[0] = \emptyset$ and
+$\det(A[\emptyset, \emptyset]) = 1$.
+
+\begin{theorem}[Edmonds~{\cite{edmonds1967systems}}]\label{L24:thm:edmonds}
+Let $A \in \Q^{n \times n}$, let $0 \le k \le n - 1$, and suppose that
+$a^{(t-1)}_{tt} \ne 0$ for $t = 1, \dots, k$. For $i, j \ge k+1$, let
+\[
+  D^{(k)} \coloneqq A^{(k)}\bigl[[k], [k]\bigr], \qquad
+  D^{(k)}_{ij} \coloneqq A^{(k)}\bigl[[k] \cup \{i\}, [k] \cup \{j\}\bigr].
+\]
+Then
+\begin{enumerate}
+  \item $a^{(k)}_{ij} = \det\bigl(D^{(k)}_{ij}\bigr) / \det\bigl(D^{(k)}\bigr)$,
+    and $\det\bigl(D^{(k)}\bigr) \ne 0$;
+  \item $\det\bigl(D^{(k)}\bigr) = \det\bigl(A[[k], [k]]\bigr)$ and
+    $\det\bigl(D^{(k)}_{ij}\bigr) = \det\bigl(A[[k] \cup \{i\}, [k] \cup \{j\}]\bigr)$.
+\end{enumerate}
+Hence, for all $i, j \ge k+1$,
+\begin{equation}\label{L24:eq:edmonds}
+  a^{(k)}_{ij} = \frac{\det\bigl(A[[k] \cup \{i\}, [k] \cup \{j\}]\bigr)}
+                      {\det\bigl(A[[k], [k]]\bigr)} .
+\end{equation}
+\added{By \eqref{L24:eq:frozen}, every other entry of $A^{(k)}$ is either
+$0$ or equal to $a^{(i-1)}_{ij}$ with $j \ge i$, to which
+\eqref{L24:eq:edmonds} applies with $k$ replaced by $i - 1$. So every
+entry of $A^{(k)}$ is $0$ or a ratio of the determinants of two square
+submatrices of $A$.}
+\end{theorem}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=0.9cm, y=0.9cm]
+  \draw (0, 0) rectangle (5, -5);
+  \fill[gray!25] (0, 0) -- (2, 0) -- (2, -2) -- cycle;
+  \draw (0, 0) -- (2, -2);
+  \draw (2, 0) -- (2, -2) -- (0, -2);
+  \node at (0.55, -1.45) {$0$};
+  \node at (1, -2.9) {$0$};
+  \draw[dashed] (2, -2) -- (2, -5);
+  \draw[very thick] (0, -3.8) -- (2, -3.8);
+  \draw[very thick] (3.6, 0) -- (3.6, -2);
+  \fill (3.6, -3.8) circle (2.5pt);
+  \node[right] at (3.7, -3.8) {$a^{(k)}_{ij}$};
+  \node[left] at (0, -2) {$k$};
+  \node[left] at (0, -3.8) {$i$};
+  \node[above] at (2, 0) {$k$};
+  \node[above] at (3.6, 0) {$j$};
+\end{tikzpicture}
+\caption{The matrix $A^{(k)}$. The matrix $D^{(k)}_{ij}$ consists of its
+first $k$ rows and row $i$, and its first $k$ columns and column $j$
+(thick lines and the shaded block). Its first $k$ rows and columns form
+the upper triangular matrix $D^{(k)}$, and row $i$ is zero in the first
+$k$ columns, so $D^{(k)}_{ij}$ is upper triangular with last diagonal
+entry $a^{(k)}_{ij}$.}
+\label{L24:fig:submatrix}
+\end{figure}
+
+The proof uses the following key fact about row operations.
+
+\begin{fact}\label{L24:fact:rowop}
+Let $M$ be a square matrix, and let $M'$ be obtained from $M$ by replacing
+its $i$-th row $m_i$ with $m_i - s\, m_l$ for some row $l \ne i$ and some
+scalar $s$. Then $\det(M') = \det(M)$.
+\end{fact}
+
+\begin{proof}[Proof of \cref{L24:thm:edmonds}]
+For the first part, see \cref{L24:fig:submatrix}. By
+\eqref{L24:eq:frozen}, $D^{(k)}$ is upper triangular with diagonal entries
+$a^{(k)}_{tt} = a^{(t-1)}_{tt}$ for $t = 1, \dots, k$, and row $i$ of
+$A^{(k)}$ is zero in the first $k$ columns because $i \ge k + 1$. So
+$D^{(k)}_{ij}$ is upper triangular with diagonal entries
+$a^{(k)}_{11}, \dots, a^{(k)}_{kk}, a^{(k)}_{ij}$. The determinant of an
+upper (or lower) triangular matrix is the product of its diagonal
+entries, hence
+\[
+  \det\bigl(D^{(k)}\bigr) = a^{(k)}_{11} a^{(k)}_{22} \cdots a^{(k)}_{kk}
+  \ne 0
+  \qquad\text{and}\qquad
+  \det\bigl(D^{(k)}_{ij}\bigr) = a^{(k)}_{11} a^{(k)}_{22} \cdots
+    a^{(k)}_{kk} \, a^{(k)}_{ij},
+\]
+and the ratio of the two determinants is exactly $a^{(k)}_{ij}$.
+
+For the second part, note that $A^{(k)}$ is obtained from $A$ by row
+operations, that is, by subtracting scaled copies of rows. \added{Let
+$S = [k] \cup \{i\}$ and $C = [k] \cup \{j\}$. In step $t \le k$, a row
+$r$ changes only if $r > t$, and then it changes by subtracting a
+multiple of the current row $t$; since $t \le k$, the row $t$ lies in
+$S$. Operations on rows outside $S$ do not affect the rows in $S$.
+Restricting every operation to the columns in $C$, we see that
+$A^{(k)}[S, C] = D^{(k)}_{ij}$ is obtained from $A[S, C] = D^{(0)}_{ij}$
+by a sequence of operations as in \cref{L24:fact:rowop}.} Hence
+$\det\bigl(D^{(k)}_{ij}\bigr) = \det\bigl(D^{(0)}_{ij}\bigr)$, and in the
+same way (with $S = C = [k]$)
+$\det\bigl(D^{(k)}\bigr) = \det\bigl(D^{(0)}\bigr)$. Both $D^{(0)}_{ij}$
+and $D^{(0)}$ are submatrices of $A$.
+\end{proof}
+
+\begin{corollary}\label{L24:cor:bits}
+Let $A \in \Z^{n \times n}$ have entries with at most $\beta$ bits, and
+suppose that the first $k$ steps of Gaussian elimination need no swaps.
+Then every nonzero entry of $A^{(k)}$ is a ratio of two integers with at
+most $\log(n! \, 2^{\beta n}) \le n \log n + n\beta$ bits.
+\end{corollary}
+
+\begin{proof}
+By \cref{L24:thm:edmonds}, the numerator and the denominator are
+determinants of square submatrices of $A$ of size at most $n$; apply
+\cref{L24:prop:det}.
+\end{proof}
+
+\added{If each rational is stored in lowest terms, its stored numerator
+and denominator have at most the absolute values of these determinants,
+so they obey the same bound.} A sharper bound on the determinants comes
+from Hadamard's inequality.
+
+\begin{fact}[Hadamard's inequality]\label{L24:fact:hadamard}
+For every matrix $M \in \R^{n \times n}$ with rows $m_1, \dots, m_n$,
+\[
+  \abs{\det(M)} \le \norm{m_1}_2 \norm{m_2}_2 \cdots \norm{m_n}_2 .
+\]
+Geometrically, the volume of the parallelepiped spanned by the rows is
+at most the product of the lengths of its sides.
+\end{fact}
+
+For an integer matrix with entries of at most $\beta$ bits, each row has
+$\ell_2$ norm less than $\sqrt{n}\, 2^{\beta}$, so every determinant in
+\cref{L24:thm:edmonds} has at most $\frac{n}{2} \log n + n\beta$ bits:
+the numbers grow only to a limited extent, to roughly $n$ times the bit
+complexity of the original entries.
+
+\begin{remark}\label{L24:rem:pivoting}
+The assumption that no swaps are needed is without loss of generality.
+\added{Swapping rows $r, r' \ge k$, or columns $j, j' \ge k$, of
+$A^{(k-1)}$ commutes with the first $k - 1$ steps: those steps treat the
+rows $k, \dots, n$ alike (each has multiples of the rows $1, \dots,
+k-1$ subtracted, with multipliers read from its own entries in columns
+$1, \dots, k-1$), and they act on all columns alike. Hence elimination
+with swaps on $A$ produces the same matrices as elimination without swaps
+on $PAQ$ for suitable permutation matrices $P$ and $Q$, and the square
+submatrices of $PAQ$ are square submatrices of $A$ with permuted rows and
+columns, whose determinants agree up to sign.} \added{The right-hand
+side is updated by the same row operations, so \cref{L24:thm:edmonds}
+and \cref{L24:cor:bits} also hold for the augmented matrix
+$(A \mid b)$, with $j = n + 1$ for the column $b$; the proof is the
+same.}
+\end{remark}
+
+\begin{theorem}\label{L24:thm:poly}
+Let $A \in \Z^{n \times n}$ and $b \in \Z^n$ have entries with at most
+$\beta$ bits. Gaussian elimination with exact rational arithmetic decides
+whether $Ax = b$ has a solution, and finds one if so, in time polynomial
+in $n$ and $\beta$.
+\end{theorem}
+
+\begin{proof}
+By \cref{L24:prop:ops}, the algorithm uses $O(n^3)$ arithmetic
+operations, so it suffices to show that every number it handles has
+polynomially many bits. By \cref{L24:cor:bits} and
+\cref{L24:rem:pivoting}, the entries of every matrix $A^{(k)}$ and of the
+right-hand side are ratios of integers with at most
+$s \coloneqq n \log n + n\beta$ bits. \added{The multipliers
+$a^{(k-1)}_{ik} / a^{(k-1)}_{kk}$ and the intermediate products and
+differences in \eqref{L24:eq:twobytwo} are obtained from such ratios by
+at most three operations, so by \cref{L24:lem:arith} they have $O(s)$
+bits. Let $k$ be the step at which the elimination stops in the third
+case of the pivoting rules, or $k = n + 1$ if it never does. In back
+substitution, the values $x_1, \dots, x_{k-1}$ (with the free variables
+set to $0$) form the solution of the first $k - 1$ equations of the
+eliminated system, which have the same solutions as a
+nonsingular square subsystem of the permuted system $PAQ\,y = Pb$; so
+each of them is a ratio of integers with at most $s$ bits, by
+\cref{L24:cor:cramer}. Each partial sum in the formula for $x_i$ is a sum
+of at most $n$ products of two such ratios, hence a ratio of integers
+with $O(ns)$ bits. Keeping all fractions in lowest terms takes a
+polynomial number of gcd computations.} So every operation acts on
+numbers with $O(n s)$ bits and takes polynomial time.
+\end{proof}
+
+There is a further way to keep all the numbers integral. For
+$0 \le k \le n - 1$ and $i, j \ge k + 1$, define
+\[
+  \Delta^{k}_{ij} \coloneqq \det\bigl(D^{(k)}_{ij}\bigr)
+  = \det\bigl(A[[k] \cup \{i\}, [k] \cup \{j\}]\bigr),
+\]
+so that $\Delta^0_{ij} = a_{ij}$, and set $\Delta^{-1}_{00} \coloneqq 1$.
+Rows $1, \dots, k$ of $A^{(k)}$ and $A^{(k-1)}$ agree by
+\eqref{L24:eq:frozen}, so $D^{(k)} = D^{(k-1)}_{kk}$ and
+$\det\bigl(D^{(k)}\bigr) = \Delta^{k-1}_{kk}$ for $k \ge 1$; this also
+holds for $k = 0$ by our conventions. Thus \cref{L24:thm:edmonds} reads
+$a^{(k)}_{ij} = \Delta^k_{ij} / \Delta^{k-1}_{kk}$.
+
+\begin{proposition}\label{L24:prop:integer}
+Under the hypotheses of \cref{L24:thm:edmonds} with $k + 1$ steps in
+place of $k$, for $0 \le k \le n - 2$ and all $i, j \ge k + 2$,
+\[
+  \Delta^{k+1}_{ij}
+  = \frac{\Delta^{k}_{ij} \Delta^{k}_{k+1,k+1}
+          - \Delta^{k}_{i,k+1} \Delta^{k}_{k+1,j}}
+         {\Delta^{k-1}_{kk}} .
+\]
+\end{proposition}
+
+\begin{proof}
+\added{Apply \eqref{L24:eq:twobytwo} to step $k+1$, and substitute
+$a^{(k)}_{pq} = \Delta^k_{pq} / \Delta^{k-1}_{kk}$ for the four entries of
+$A^{(k)}$ involved and
+$a^{(k+1)}_{ij} = \Delta^{k+1}_{ij} / \Delta^{k}_{k+1,k+1}$:
+\[
+  \frac{\Delta^{k+1}_{ij}}{\Delta^k_{k+1,k+1}}
+  = \frac{\Delta^k_{ij} \Delta^k_{k+1,k+1}
+          - \Delta^k_{k+1,j} \Delta^k_{i,k+1}}
+         {(\Delta^{k-1}_{kk})^2}
+    \cdot \frac{\Delta^{k-1}_{kk}}{\Delta^k_{k+1,k+1}} .
+\]
+Multiplying by $\Delta^k_{k+1,k+1}$ gives the claim.}
+\end{proof}
+
+Every $\Delta^{k}_{ij}$ is the determinant of a submatrix of $A$, so it
+is an integer when $A$ is, and the division in
+\cref{L24:prop:integer} is exact. We can therefore use the proposition
+as a recurrence that works entirely within the integers, and recover the
+entries of the final matrix at the end: by \eqref{L24:eq:frozen} and
+\cref{L24:thm:edmonds},
+$a^{(n)}_{ij} = a^{(i-1)}_{ij} = \Delta^{i-1}_{ij} / \Delta^{i-2}_{i-1,i-1}$
+for $j \ge i$. This integer-preserving form of elimination is also known
+from the work of Bareiss~\cite{bareiss1968sylvester}.
+
+The numbers do get larger, though only to the extent that
+\cref{L24:cor:bits} allows.
+
+\begin{example}\label{L24:ex:growth}
+For $n \ge 2$, let $A \in \Z^{n \times n}$ have $1$ on the diagonal, $-1$
+below the diagonal, $1$ in the last column and $0$ elsewhere; for
+$n = 5$,
+\[
+  A =
+  \begin{pmatrix}
+    1 & 0 & 0 & 0 & 1 \\
+    -1 & 1 & 0 & 0 & 1 \\
+    -1 & -1 & 1 & 0 & 1 \\
+    -1 & -1 & -1 & 1 & 1 \\
+    -1 & -1 & -1 & -1 & 1
+  \end{pmatrix}
+  \quad\text{gives}\quad
+  A^{(n)} =
+  \begin{pmatrix}
+    1 & 0 & 0 & 0 & 1 \\
+    0 & 1 & 0 & 0 & 2 \\
+    0 & 0 & 1 & 0 & 4 \\
+    0 & 0 & 0 & 1 & 8 \\
+    0 & 0 & 0 & 0 & 16
+  \end{pmatrix}.
+\]
+In general the last column of $A^{(n)}$ is
+$(1, 2, 4, \dots, 2^{n-1})$. \added{Indeed, by induction on $k$, after
+step $k$ every row $i > k$ has zeros in columns $1, \dots, k$, entries
+$-1$ in columns $k+1, \dots, i-1$, the entry $1$ in column $i$ if
+$i < n$, and $2^k$ in the last column. So for $k + 1 < n$ the pivot row
+$k + 1$ is the $(k+1)$-th unit vector plus $2^k$ in the last column, and
+step $k+1$ adds it to every row $i > k+1$, which clears column $k+1$ and
+doubles the last entry. Row $i$ does not change after step $i - 1$, so it
+ends with $2^{i-1}$ in the last column. The pivots $a^{(k-1)}_{kk}$ of
+steps $k = 1, \dots, n-1$ are all $1$.} The largest absolute value of an
+entry grows from $1$ to $2^{n-1}$.
+\end{example}
+
+\begin{remark}\label{L24:rem:refs}
+The basics of Gaussian elimination are in Trefethen and
+Bau~\cite{trefethen1997numerical}, and the notes of Lov\'asz and
+G\'acs~\cite{lovasz2018gaussian} give Edmonds' proof. Another approach is
+to compute modulo several primes and combine the results by the Chinese
+remainder theorem, which has its own issues.
+\end{remark}
